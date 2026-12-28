@@ -1,0 +1,7 @@
+node_modules/
+raw/
+dist/
+.env*
+.DS_Store
+.wrangler/
+backend/.quota.*

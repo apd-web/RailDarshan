@@ -1,0 +1,1 @@
+{"name":"raildarshan-api","private":true,"type":"module","scripts":{"dev":"node server.mjs","data":"node pipeline/build.mjs","test":"node --test *.test.mjs","download":"node pipeline/download.mjs","start":"node server.mjs"}}
