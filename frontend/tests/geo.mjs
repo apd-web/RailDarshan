@@ -10,6 +10,9 @@ try {
     permissions: ["geolocation"],
     geolocation: { latitude: 18.969, longitude: 72.819 },
   });
+  await page.route("**/api/health", (r) =>
+    r.fulfill({ json: { configured: true, paused: false } }),
+  );
   const errors = [];
   page.on("pageerror", (e) => {
     console.error(e);

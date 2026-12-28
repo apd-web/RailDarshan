@@ -9,6 +9,9 @@ try {
     viewport: { width: 1260, height: 790 },
   });
   page.setDefaultTimeout(30000);
+  await page.route("**/api/health", (r) =>
+    r.fulfill({ json: { configured: true, paused: false } }),
+  );
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const codes = "ENG-LPR-H1-A1-B1-B2-M1-S1-C1-PC-LPR".split("-");

@@ -74,7 +74,11 @@ test("RailRadar only presents recent real-time reports for the requested run", a
   };
   async function read(overrides) {
     const api = createApi(
-      { RAILRADAR_KEY: "fixture" },
+      {
+        STATUS_LIMIT: "4",
+        RAILRADAR_ENABLED: "true",
+        RAILRADAR_KEY: "fixture",
+      },
       async (url) => {
         assert.equal(
           url.href,
@@ -103,31 +107,33 @@ test("RailRadar only presents recent real-time reports for the requested run", a
   );
 });
 test("provider distance is only an estimate between adjacent stations", async () => {
-  const api = createApi({ RAILRADAR_KEY: "test" }, async () =>
-    Response.json({
-      success: true,
-      data: {
-        trainNumber: "12951",
-        startDate: "2026-12-28",
-        lastUpdatedAt: new Date().toISOString(),
-        isLive: true,
-        trackingMode: "real-time",
-        status: "running",
-        delayMinutes: 0,
-        currentLocation: { distanceFromOriginKm: 26 },
-        route: [
-          { stationCode: "A", distance: 25 },
-          { stationCode: "B", distance: 29 },
-        ],
-      },
-    }),
+  const api = createApi(
+    { STATUS_LIMIT: "4", RAILRADAR_ENABLED: "true", RAILRADAR_KEY: "test" },
+    async () =>
+      Response.json({
+        success: true,
+        data: {
+          trainNumber: "12951",
+          startDate: "2026-12-28",
+          lastUpdatedAt: new Date().toISOString(),
+          isLive: true,
+          trackingMode: "real-time",
+          status: "running",
+          delayMinutes: 0,
+          currentLocation: { distanceFromOriginKm: 26 },
+          route: [
+            { stationCode: "A", distance: 25 },
+            { stationCode: "B", distance: 29 },
+          ],
+        },
+      }),
   );
   const result = await (await api(path)).json();
   assert.deepEqual(result.segment, { from: "A", to: "B", fraction: 0.25 });
   assert.equal(result.isEstimate, true);
 });
 test("unconfigured provider never generates a train status", async () => {
-  const api = createApi({});
+  const api = createApi({ RAILRADAR_ENABLED: "true", STATUS_LIMIT: "1" });
   const v = await (await api("/api/trains/12951/live")).json();
   assert.deepEqual(v, {
     available: false,
@@ -140,7 +146,7 @@ test("auto-detects origin day and enforces the budget across restarts", async ()
   const budget = { read: () => used, write: (_, value) => (used = value) };
   const api = () =>
     createApi(
-      { RAILRADAR_KEY: "test", STATUS_LIMIT: "1" },
+      { RAILRADAR_ENABLED: "true", RAILRADAR_KEY: "test", STATUS_LIMIT: "1" },
       async (url) => {
         assert.equal(url.searchParams.has("date"), false);
         return Response.json({

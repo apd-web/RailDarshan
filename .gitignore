@@ -5,3 +5,11 @@ dist/
 .DS_Store
 .wrangler/
 backend/.quota.*
+!.env.example
+.firebase/
+*-debug.log*
+*.local
+*.pem
+*.key
+*serviceAccount*.json
+*firebase-adminsdk*.json

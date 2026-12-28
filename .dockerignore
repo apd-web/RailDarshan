@@ -1,0 +1,12 @@
+**
+!frontend/
+!frontend/**
+!backend/
+!backend/*.mjs
+backend/*.test.mjs
+**/.env*
+**/node_modules
+**/dist
+**/*.log
+**/*.pem
+**/*adminsdk*.json

@@ -27,7 +27,13 @@ try {
     assert.notEqual(before, after);
   }
   await ticking(clock);
-  assert.equal(await page.getByRole("slider").count(), 0);
+  const replay = page.getByRole("slider", { name: "History" });
+  assert.equal(await replay.inputValue(), "0");
+  await replay.focus();
+  await page.keyboard.press("ArrowLeft");
+  await page.getByText("recorded positions", { exact: true }).waitFor();
+  await page.getByText("Return to live", { exact: true }).click();
+  assert.equal(await replay.inputValue(), "0");
   await page.goto("http://127.0.0.1:5173/ride/12951");
   await page.waitForSelector(".scene canvas");
   await ticking(page.locator(".ridebar time"));

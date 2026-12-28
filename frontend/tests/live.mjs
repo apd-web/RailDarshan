@@ -4,6 +4,9 @@ const browser = await chromium.launch({ channel: "chrome" });
 try {
   const page = await browser.newPage();
   await page.clock.install();
+  await page.route("**/api/health", (r) =>
+    r.fulfill({ json: { configured: true, paused: false } }),
+  );
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   let count = 0;

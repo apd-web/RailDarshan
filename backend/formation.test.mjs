@@ -31,19 +31,21 @@ test("missing and partial formations are not filled in", () => {
 });
 test("live train response exposes formation on the matching journey only", async () => {
   const startDate = "2026-12-28";
-  const api = createApi({ RAILRADAR_KEY: "test" }, async () =>
-    Response.json({
-      success: true,
-      data: {
-        trainNumber: "12951",
-        startDate,
-        lastUpdatedAt: new Date().toISOString(),
-        isLive: true,
-        trackingMode: "real-time",
-        status: "running",
-        train: { coachPosition: "ENG-B1-S1-C1" },
-      },
-    }),
+  const api = createApi(
+    { STATUS_LIMIT: "4", RAILRADAR_ENABLED: "true", RAILRADAR_KEY: "test" },
+    async () =>
+      Response.json({
+        success: true,
+        data: {
+          trainNumber: "12951",
+          startDate,
+          lastUpdatedAt: new Date().toISOString(),
+          isLive: true,
+          trackingMode: "real-time",
+          status: "running",
+          train: { coachPosition: "ENG-B1-S1-C1" },
+        },
+      }),
   );
   const lookup = async (d) =>
     (await api("/api/trains/12951/live?date=" + d)).json();

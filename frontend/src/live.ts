@@ -10,7 +10,8 @@ export type Position = {
   heading?: number;
 };
 type Report = {
-  nextStation?:string;exceptions?:string[];
+  nextStation?: string;
+  exceptions?: string[];
   formation?: import("./formation").Vehicle[];
   number: string;
   date: string;
@@ -25,6 +26,7 @@ type Report = {
 };
 type Entry = { value?: Report; reason?: string };
 const messages: Record<string, string> = {
+  paused: "RailRadar paused · no credits used",
   unconfigured: "Live provider not connected",
   credentials: "Provider access unavailable",
   quota: "Provider request limit reached",
@@ -67,6 +69,16 @@ export function useTracking(
   const [entries, save] = useState<Record<string, Entry>>({});
   const [attempt, retry] = useState(0);
   const [configured, connected] = useState<boolean>();
+  const [health, setHealth] = useState<{
+    paused?: boolean;
+    firebase?: {
+      projectId: string;
+      appId: string;
+      apiKey: string;
+      authDomain?: string;
+      emulated?: boolean;
+    };
+  }>();
   const key = n
     ? "/api/trains/" +
       n +
@@ -76,11 +88,14 @@ export function useTracking(
   useEffect(() => {
     fetch("/api/health")
       .then((r) => r.json())
-      .then((v) => connected(v.configured))
+      .then((v) => {
+        connected(v.configured);
+        setHealth(v);
+      })
       .catch(() => connected(false));
   }, []);
   useEffect(() => {
-    if (!key) return;
+    if (!key || !health || health.paused) return;
     let stopped = false,
       controller: AbortController | undefined;
     async function refresh() {
@@ -120,7 +135,7 @@ export function useTracking(
       clearInterval(timer);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [key, attempt]);
+  }, [key, attempt, health]);
   const entry = entries[key],
     value = fresh(entry?.value, now);
   const runs = new Map<string, Position>();
@@ -128,19 +143,24 @@ export function useTracking(
     const p = position(fresh(item.value, now), stations);
     if (p) runs.set(p.id, p);
   }
-  const text = value
-    ? value.source +
-      " · " +
-      Math.floor((now - Date.parse(value.updatedAt)) / 1000) +
-      " s ago"
-    : entry
-      ? messages[entry.reason ?? "unavailable"] || messages.unavailable
-      : "Checking current service…";
+  const text = health?.paused
+    ? messages.paused
+    : configured === false && !health
+      ? messages.offline
+      : value
+        ? value.source +
+          " · " +
+          Math.floor((now - Date.parse(value.updatedAt)) / 1000) +
+          " s ago"
+        : entry
+          ? messages[entry.reason ?? "unavailable"] || messages.unavailable
+          : "Checking current service…";
   return {
     runs: [...runs.values()],
     value,
     active: position(value, stations),
     configured,
+    health,
     text,
     refresh: () => retry((i) => i + 1),
   };
