@@ -27,7 +27,8 @@ export default function GeoRide({ layout, train, live, stations }: Props) {
     [message, note] = useState(""),
     [offline, warn] = useState(false);
   const [follow, track] = useState(true);
-  const [aligned, align] = useState(false);
+  const [terrain,relief]=useState(false)
+ const [aligned, align] = useState(false);
   const requestId = useRef(0);
   const following = useRef(true);
   following.current = follow;
@@ -137,7 +138,7 @@ export default function GeoRide({ layout, train, live, stations }: Props) {
       }
       if (!hasFix) {
         hasFix = true;
-        map.jumpTo({ center: point, zoom: 18.5 });
+        map.jumpTo({ center: point, zoom: 18.5,pitch:61,bearing:bearing+145 });
       }
       const paths = map.getSource("openmaptiles")
         ? map
@@ -200,7 +201,7 @@ export default function GeoRide({ layout, train, live, stations }: Props) {
       },
       render(gl, options) {
         const point = displayed;
-        const center = maplibre.MercatorCoordinate.fromLngLat(point, 0.25),
+        const center = maplibre.MercatorCoordinate.fromLngLat(point, (map.queryTerrainElevation(point)??0)+0.25),
           scale = center.meterInMercatorCoordinateUnits();
         const local = new T.Matrix4()
           .makeTranslation(center.x, center.y, center.z)
@@ -218,6 +219,15 @@ export default function GeoRide({ layout, train, live, stations }: Props) {
     };
     map.on("load", () => {
       warn(false);
+      if(terrain){
+ map.addSource("elevation",{type:"raster-dem",tiles:["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"],encoding:"terrarium",tileSize:256,maxzoom:15,attribution:'<a href="https://registry.opendata.aws/terrain-tiles/">Terrain Tiles · Mapzen</a>'})
+ map.setTerrain({source:"elevation",exaggeration:1})
+ }
+ if(!current.current.stamp){
+ const bounds=new maplibre.LngLatBounds()
+ for(const k of train.path)bounds.extend([stations[k][0],stations[k][1]])
+ map.fitBounds(bounds,{padding:65,duration:0,pitch:0,bearing:0,maxZoom:13})
+ }
       map.addSource("journey", {
         type: "geojson",
         data: {
@@ -225,7 +235,7 @@ export default function GeoRide({ layout, train, live, stations }: Props) {
           properties: {},
           geometry: {
             type: "LineString",
-            coordinates: train.path.map(
+            coordinates: train.geometry??train.path.map(
               (k) => stations[k].slice(0, 2) as number[],
             ),
           },
@@ -264,13 +274,12 @@ export default function GeoRide({ layout, train, live, stations }: Props) {
       scene.traverse((obj) => {
         if (obj instanceof T.Mesh) {
           items.add(obj.geometry);
-          items.add(obj.material);
-          if (obj.material.map) items.add(obj.material.map);
+          for(const mat of [obj.material].flat()){items.add(mat);if(mat.map)items.add(mat.map)}
         }
       });
       items.forEach((item) => item.dispose());
     };
-  }, [train, layout]);
+  }, [train, layout,terrain]);
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -283,7 +292,7 @@ export default function GeoRide({ layout, train, live, stations }: Props) {
         <strong>{active.label}</strong>
         {live.value && <div>Departure · {live.value.date}</div>}
         {!active.stamp ? (
-          <div>No current fix · route only</div>
+          <div>{live.value?.segment?live.value.segment.from+" – "+live.value.segment.to+" · segment only":"No current fix · route only"}</div>
         ) : (
           <>
             <div>
@@ -307,7 +316,7 @@ export default function GeoRide({ layout, train, live, stations }: Props) {
         )}
         {message && <p>{message}</p>}
         <div className="geoBtns">
-          <button onClick={check}>
+          <button aria-pressed={terrain} onClick={()=>relief(!terrain)}>{terrain?"Flat":"Terrain"}</button><button onClick={check}>
             <Radio />
             Check train
           </button>

@@ -1,3 +1,4 @@
+import { resource,normalize } from "./feeds.mjs";
 import { readFormation } from "./formation.mjs";
 // Only interpolate along adjacent stations bracketing a fresh reported distance.
 function reportedSegment(route, distance) {
@@ -43,8 +44,8 @@ export function createApi(env = {}, request = fetch, now = Date.now, budget) {
   });
   const fallback = unavailable("unavailable");
   const ttl = 60000;
-  async function lookup(n, date) {
-    const key = n + ":" + date,
+  async function lookup(n, date, feed) {
+    const key = feed?.path ?? n + ":" + date,
       ts = now();
     const period = new Date(ts).toISOString().slice(0, 7);
     if (month !== period) {
@@ -53,14 +54,14 @@ export function createApi(env = {}, request = fetch, now = Date.now, budget) {
     }
     if (cache.get(key)?.expires > ts) return cache.get(key).value;
     if (pending.has(key)) return pending.get(key);
-    if (!configured) return unavailable("unconfigured");
+    if (!configured||(feed&&!radar)) return unavailable("unconfigured");
     if (!(used < limit)) return unavailable("quota");
     used++;
     budget?.write(period, used);
     const job = (async () => {
       try {
         const url = new URL(
-          radar
+          feed ? "https://api.railradar.in/v1/"+feed.path : radar
             ? "https://api.railradar.in/v1/trains/" + n + "/live"
             : env.STATUS_URL,
         );
@@ -71,7 +72,7 @@ export function createApi(env = {}, request = fetch, now = Date.now, budget) {
             Authorization:
               "Bearer " + (radar ? env.RAILRADAR_KEY : env.STATUS_KEY),
           },
-          signal: AbortSignal.timeout(5000),
+          signal: AbortSignal.timeout(feed?12000:5000),
         });
         if (!result.ok)
           return unavailable(
@@ -84,6 +85,13 @@ export function createApi(env = {}, request = fetch, now = Date.now, budget) {
           );
         const body = await result.json();
         const data = body.data;
+        if(feed){
+          const payload=body.success&&normalize(feed,data)
+          if(!payload)return fallback
+          const value={available:true,source:"RailRadar",fetchedAt:new Date(now()).toISOString(),...payload}
+          cache.set(key,{value,expires:ts+feed.ttl})
+          return value
+        }
         if (
           radar &&
           (!body.success ||
@@ -130,6 +138,7 @@ export function createApi(env = {}, request = fetch, now = Date.now, budget) {
             ? reportedSegment(data.route, p.distanceFromOriginKm)
             : undefined;
         const value = {
+          ...(radar?{nextStation:data.nextHalt?.stationCode,exceptions:Array.isArray(data.exceptions)?data.exceptions.map(e=>e.type).filter(x=>typeof x==="string"):[]}:{}),
           formation: readFormation(radar ? data : body),
           ...(segment ? { segment } : {}),
           ...(coordinates
@@ -170,7 +179,9 @@ export function createApi(env = {}, request = fetch, now = Date.now, budget) {
   return async function api(path) {
     const url = new URL(path, "http://localhost");
     if (url.pathname === "/api/health")
-      return Response.json({ ok: true, configured });
+      return Response.json({ok:true,service:'RailDarshan',configured,railradar:radar})
+    const feed=resource(url.pathname)
+    if(feed)return Response.json(await lookup(feed.key,null,feed))
     const match = url.pathname.match(/^\/api\/trains\/(\d{5})\/live$/);
     if (!match)
       return Response.json({ error: "Unknown endpoint" }, { status: 404 });

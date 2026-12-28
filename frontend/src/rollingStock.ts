@@ -1,3 +1,4 @@
+import {drivingCab} from "./trainset"
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -68,6 +69,7 @@ export function rollingStock(type: Category, night: boolean, layout: Car[]) {
     silver = "#b1b4b7",
     ivory = "#f6f2df";
   const livery = {
+    "Vande Bharat":"#e7eef6",
     Rajdhani: "#bc2829",
     Express: "#21558b",
     Superfast: "#ac2523",
@@ -379,6 +381,10 @@ export function rollingStock(type: Category, night: boolean, layout: Car[]) {
         }
       }
       if (!loco) {
+ if(type==="Vande Bharat"){
+ box("#174c96",sign*1.594,2.84,0,.024,1.35,19.36)
+ box("#174c96",sign*1.594,1.61,0,.024,.34,22.42)
+ }
         box(rubber, 0, 2.55, sign * (half + 0.14), 1.65, 2.64, 0.37, 0.08);
         if (!barred && !service)
           box("#747b80", 0, 4.22, sign * 7.6, 1.95, 0.34, 3.4, 0.12);
@@ -413,7 +419,7 @@ export function rollingStock(type: Category, night: boolean, layout: Car[]) {
           Math.min(4.6, label.length * 0.2),
           0.17,
           (sign * Math.PI) / 2,
-          "#fff1cc",
+          type==="Vande Bharat"?"#164185":"#fff1cc",
         );
         if (service) {
           // Equipment bays, slatted cargo shutters and pantry vents.
@@ -841,13 +847,17 @@ export function rollingStock(type: Category, night: boolean, layout: Car[]) {
   }
   // Share heavy geometry between vehicles of the same class, keeping each ID plate unique.
   const prototypes = new Map<string, T.Group>();
-  return layout.map((vehicle) => {
+  return layout.map((vehicle,index) => {
     const key = vehicle.kind;
     if (!prototypes.has(key)) prototypes.set(key, build(vehicle));
     const car = prototypes.get(key)!.clone();
     car.name = vehicle.code;
     car.userData.className = vehicle.label;
     if (vehicle.engine) return car;
+ if(type==="Vande Bharat"){
+ if(index===0)car.add(drivingCab(false))
+ if(index===layout.length-1)car.add(drivingCab(true))
+ }
     const canvas = document.createElement("canvas");
     canvas.width = 256;
     canvas.height = 128;

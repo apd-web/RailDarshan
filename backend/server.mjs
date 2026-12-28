@@ -6,6 +6,10 @@ import {fileURLToPath} from 'node:url'
 const env=fileURLToPath(new URL('./.env',import.meta.url))
 if(existsSync(env))process.loadEnvFile(env)
 const port=Number(process.env.PORT||8787)
+if(!Number.isInteger(port)||port<1||port>65535){
+ console.error('Invalid PORT. Set a port from 1 to 65535 in backend/.env or your shell.')
+ process.exit(1)
+}
 const host=process.env.HOST||'127.0.0.1'
 const root=fileURLToPath(new URL('../frontend/dist',import.meta.url))
 const file=new URL('./.quota.json',import.meta.url)

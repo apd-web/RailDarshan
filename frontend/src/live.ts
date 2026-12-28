@@ -10,6 +10,7 @@ export type Position = {
   heading?: number;
 };
 type Report = {
+  nextStation?:string;exceptions?:string[];
   formation?: import("./formation").Vehicle[];
   number: string;
   date: string;

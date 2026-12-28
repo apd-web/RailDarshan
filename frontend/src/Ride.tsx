@@ -7,6 +7,7 @@ import { rollingStock } from "./rollingStock";
 import { landscape, curve, heading } from "./landscape";
 import { replayClock, type Train, type Network } from "./engine";
 import type { useTracking } from "./live";
+import {useWeather,useRailSound} from "./ambience"
 const GeoRide = lazy(() => import("./GeoRide"));
 const angles = [
   "Front",
@@ -38,10 +39,15 @@ export default function Ride({
     [failed, fail] = useState(false);
   const raw = live.value?.formation;
   const layoutKey = JSON.stringify(raw);
-  const layout = useMemo(() => consist(raw), [layoutKey]);
+  const layout = useMemo(() => consist(raw??(train.type==="Vande Bharat"?[{code:"CAB",classType:"CC"}]:undefined)), [layoutKey,train.type]);
   const [focus, choose] = useState(0);
   const selected = layout[focus] ? focus : 0;
   const speed = raw?.length ? live.value?.speedKmh : undefined;
+  const weather=useWeather(live.active)
+ const sound=useRailSound(speed)
+ const code=weather.report?.code??-1
+ const wet=(code>=51&&code<=67)||(code>=80&&code<=82)||code>=95
+ const fog=code===45||code===48
   const current = useRef({ angle, speed, selected });
   current.current = { angle, speed, selected };
   useEffect(() => choose(0), [layoutKey]);
@@ -63,6 +69,18 @@ export default function Ride({
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = T.PCFShadowMap;
     const updateWorld = landscape(scene, night);
+    if(fog||wet)scene.fog=new T.FogExp2(night?0x182536:0x9faeb6,fog?.035:.009)
+ let rain:T.LineSegments|undefined
+ const drops=new T.BufferGeometry()
+ if(wet){
+ const coords=new Float32Array(1200*6)
+ for(let i=0;i<coords.length;i+=6){
+ const x=Math.random()*40-20,y=Math.random()*24,z=Math.random()*40-20
+ coords.set([x,y,z,x-.04,y-.48,z+.02],i)
+ }
+ drops.setAttribute("position",new T.BufferAttribute(coords,3))
+ scene.add(rain=new T.LineSegments(drops,new T.LineBasicMaterial({color:0xc9e2ff,transparent:true,opacity:.36,depthWrite:false})))
+ }
     // Exclude foreground obstacles from inspection without clipping the ground.
     const cut = new T.Plane(new T.Vector3(0, 1, 0), 10000);
     renderer.localClippingEnabled = true;
@@ -167,7 +185,7 @@ export default function Ride({
         );
         cam.lookAt(curve(s - mid), 0, 0);
       } else if (mode === 4) {
-        cam.position.copy(local(0.68, 3.17, -9.92));
+        cam.position.copy(local(0.68, 3.17, layout[0].engine?-9.92:-15));
         cam.lookAt(curve(s + 62), 1.85, -62);
       } else if (mode === 5) {
         cam.position.copy(
@@ -187,7 +205,19 @@ export default function Ride({
         cam.lookAt(curve(s) + 8, 2, 0);
       }
       updateWorld(((origin % 960) + 960) % 960, cam.position);
-      renderer.render(scene, cam);
+      if(wet){
+ const coords=drops.attributes.position
+ for(let i=0;i<coords.count;i+=2){
+
+
+ const seed=(i*1.317)%24
+ const level=(seed+24-seconds*13%24)%24-12
+ coords.setY(i,level);coords.setY(i+1,level-.48)
+ }
+ coords.needsUpdate=true
+ rain?.position.copy(cam.position)
+ }
+ renderer.render(scene, cam);
       frame = requestAnimationFrame(draw);
     }
     draw(start);
@@ -205,15 +235,14 @@ export default function Ride({
           node instanceof T.InstancedMesh
         )
           resources.add(node);
-        if (node instanceof T.Mesh) {
+        if (node instanceof T.Mesh || node instanceof T.LineSegments) {
           resources.add(node.geometry);
-          resources.add(node.material);
-          if (node.material.map) resources.add(node.material.map);
+          for(const mat of [node.material].flat()){resources.add(mat);if(mat.map)resources.add(mat.map)}
         }
       });
       resources.forEach((item) => item.dispose());
     };
-  }, [night, train, geo, layout]);
+  }, [night, train.type, geo, layout, wet, fog]);
   return (
     <div className="ride">
       {geo ? (
@@ -264,11 +293,16 @@ export default function Ride({
             </div>
           ) : (
             <div className="missingFormation">
-              Formation unavailable · locomotive preview
+              Formation unavailable · {train.type==="Vande Bharat"?"driving coach preview":"locomotive preview"}
             </div>
           )}
         </div>
-        <button onClick={exit} aria-label="Exit ride">
+        <div className="atmos">
+ <button disabled={!speed&&!sound.on} title="Wheel sounds require a reported speed" aria-pressed={sound.on} onClick={sound.toggle}>{sound.on?"Mute":"Sound"}</button>
+ <button disabled={!live.active&&!weather.enabled} title="Weather near the reported train location requires a position" aria-pressed={weather.enabled} onClick={()=>weather.toggle(!weather.enabled)}>{weather.enabled?(weather.report?.temp!=null?weather.report.temp+" °C":weather.report?"Unavailable":live.active?"…":"No fix"):"Weather"}</button>
+ {weather.enabled&&<a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a>}
+ </div>
+ <button onClick={exit} aria-label="Exit ride">
           <X />
         </button>
       </div>

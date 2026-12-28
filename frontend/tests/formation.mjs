@@ -13,7 +13,7 @@ try {
   page.on("pageerror", (e) => errors.push(e.message));
   const codes = "ENG-LPR-H1-A1-B1-B2-M1-S1-C1-PC-LPR".split("-");
   let available = true;
-  await page.route("**/api/trains/**", (route) =>
+  await page.route("**/api/trains/*/live*", (route) =>
     route.fulfill({
       json: available
         ? {

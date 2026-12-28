@@ -625,3 +625,17 @@ progress {
 .coachList div{margin:6px 0}
 .coachList b{display:inline-block;width:80px}
 @media(max-width:1080px){.geoHUD{top:155px}}
+.departures{margin:16px 0}
+.departures input{border:1px solid #8398aa66;border-radius:9px;padding:8px 12px;width:100%;font-size:13px;margin:8px 0}
+.boardScroll{overflow:auto;max-height:38dvh;overscroll-behavior:contain}
+.boardScroll button{width:100%;display:grid;text-align:left;gap:3px;padding:10px 4px;font-size:13px;border-bottom:1px solid #829bab40}
+.boardScroll button:hover{background:#829bab22}
+.boardScroll span:last-child{font-size:11px;opacity:.74}
+.history{display:grid;gap:6px;margin:0 0 14px}
+.history input{width:100%;accent-color:#26bda5}
+@media(max-width:420px){nav{gap:10px}.brand{font-size:16px}}
+.atmos{display:grid;gap:3px;font-size:11px;text-align:center;margin-left:8px}
+.atmos button{padding:3px 6px;border-radius:6px;background:#749fb422}
+.atmos button:disabled{opacity:.5;cursor:default}
+.atmos [aria-pressed=true]{color:#62e6c7}
+.geoBtns{flex-wrap:wrap}

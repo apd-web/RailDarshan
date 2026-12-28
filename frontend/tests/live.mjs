@@ -8,7 +8,7 @@ try {
   page.on("pageerror", (e) => errors.push(e.message));
   let count = 0;
   const timestamp = new Date().toISOString();
-  await page.route("**/api/trains/**", (route) => {
+  await page.route("**/api/trains/*/live*", (route) => {
     count++;
     return route.fulfill({
       json: {

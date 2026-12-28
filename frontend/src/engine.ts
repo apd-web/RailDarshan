@@ -1,4 +1,5 @@
 export const colors = {
+  "Vande Bharat":"#96d5ff",
   Rajdhani: "#ff667a",
   Duronto: "#ffc653",
   Shatabdi: "#bd93ff",
@@ -12,6 +13,7 @@ export type Train = {
   name: string;
   type: Category;
   km: number;
+  geometry?:[number,number][];
   path: string[];
   stops: [number, number, number][];
   dist: number[];

@@ -28,7 +28,7 @@ try {
   assert.ok((await page.locator(".geoScene").boundingBox()).height > 600);
   await page.screenshot({ path: "/private/tmp/geomap.png" });
   console.log(await page.locator(".geoHUD").innerText());
-  await page.route("**/api/trains/**", (r) =>
+  await page.route("**/api/trains/*/live*", (r) =>
     r.fulfill({
       json: {
         available: true,

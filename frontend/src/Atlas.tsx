@@ -56,7 +56,7 @@ type Props = {
   runs: Run[];
   pick: (r: Run) => void;
   station: (c: string) => void;
-  selected?: Train;
+  selected?: Train;segment?:{from:string,to:string};
   active?: Run;
   tracks: boolean;
   showCities: boolean;
@@ -70,7 +70,7 @@ export function Atlas({
   runs,
   pick,
   station,
-  selected,
+  selected,segment,
   active,
   tracks,
   showCities,
@@ -155,12 +155,24 @@ export function Atlas({
     }
     if (selected) {
       const p = lines([
-        selected.path.map((k) => net.stations[k].slice(0, 2) as number[]),
+        selected.geometry??selected.path.map((k) => net.stations[k].slice(0, 2) as number[]),
       ]);
       stroke(p, "#02111e99", 6);
       stroke(p, colors[selected.type], 3);
     }
     c.restore();
+ if(segment){
+ const a=net.stations[segment.from],b=net.stations[segment.to]
+ if(a&&b){
+ c.save();c.strokeStyle="#ffba53";c.lineWidth=4;c.setLineDash([7,6])
+ c.beginPath();c.moveTo(lon(a[0]),lat(a[1]));c.lineTo(lon(b[0]),lat(b[1]));c.stroke()
+ c.setLineDash([])
+ for(const p of [a,b]){
+ c.beginPath();c.arc(lon(p[0]),lat(p[1]),7,0,2*Math.PI);c.stroke()
+ }
+ c.restore()
+ }
+ }
     c.textAlign = "center";
     c.textBaseline = "middle";
     for (const [a, b, name] of labels) {

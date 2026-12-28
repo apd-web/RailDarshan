@@ -51,11 +51,16 @@ import {
 } from "./engine";
 import "@fontsource-variable/manrope";
 import "./style.css";
+import {postcard} from './postcard'
+import {useHistory,snapshots} from './history'
+const Cloud=lazy(()=>import("./Cloud"))
+const cloudEnabled=import.meta.env.VITE_FIREBASE_API_KEY&&import.meta.env.VITE_FIREBASE_APP_ID&&import.meta.env.VITE_FIREBASE_PROJECT_ID
 const Ride = lazy(() => import("./Ride"));
 const categories = Object.keys(colors) as Category[];
 const root = createRoot(document.querySelector("#root")!);
 
-function App({ net, earth }: { net: Network; earth: Earth }) {
+import {addSchedule,Departures,useFeed,type Schedule} from "./feeds"
+function App({ net:base, earth }: { net: Network; earth: Earth }) {
   const [hi, hindi] = useState(() =>
     document.cookie.split("; ").includes("lang=hi"),
   );
@@ -89,23 +94,40 @@ function App({ net, earth }: { net: Network; earth: Earth }) {
   const [status, report] = useState(""),
     [copied, copy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  const { trains, stations } = net,
-    t = selection?.t;
-  const live = useTracking(t?.n, selection?.start, stations, now);
-  const { active, runs, value } = live;
+  const [net,setNet]=useState(base)
+ const [lookup,setLookup]=useState("")
+ const number=selection?.t.n||lookup
+ const schedule=useFeed<Schedule>(number?'trains/'+number+'/schedule':undefined)
+ const geo=useFeed<{coordinates:[number,number][]}>(selection?'trains/'+number+'/route':undefined)
+ const {trains,stations}=net
+ const t=useMemo(()=>{const train=trains.find(v=>v.n===number)
+ return train&&geo?.data?{...train,geometry:geo.data.coordinates}:train},[trains,number,geo?.data])
+ useEffect(()=>{
+ if(!schedule?.data)return
+ const updated=addSchedule(net,schedule.data)
+ if(updated)setNet(updated)
+ else if(lookup)show("missing")
+ },[schedule?.data])
+ useEffect(()=>{if(lookup&&t)route()},[lookup,t])
+  const live = useTracking(selection?.t.n, selection?.start, stations, now);
+  const { active,runs:currentRuns,value } = live;
+const samples=useHistory(active,value?.updatedAt)
+const [ago,scrub]=useState(0)
+const moment=now-ago*60000
+const runs=ago?snapshots(samples,moment):currentRuns
   const byNumber = useMemo(() => new Map(trains.map((t) => [t.n, t])), [net]);
   const visible = runs
-    .filter((r) => !hidden.includes(byNumber.get(r.n)!.type))
+    .filter((r) => byNumber.has(r.n)&&!hidden.includes(byNumber.get(r.n)!.type))
     .sort(
       (a, b) =>
         categories.indexOf(byNumber.get(a.n)!.type) -
         categories.indexOf(byNumber.get(b.n)!.type),
     );
   const name = (code: string) => stations[code]?.[2] || code;
-  const stop = (t: Train, i: number) => t.path[t.stops.at(i)![0]];
-  const clear = () => {
+  
+  const clear = () => {scrub(0);
     track(false);
-    select(undefined);
+    setLookup("");select(undefined);
     show("");
     focus(false);
     search("");
@@ -131,12 +153,14 @@ function App({ net, earth }: { net: Network; earth: Earth }) {
       show(mode);
       track(true);
       move(home);
-    } else if (mode === "station" && Object.hasOwn(stations, id)) {
+    } else if((mode==="train"||mode==="ride")&&/^\d{5}$/.test(id)){
+ setLookup(id);show("lookup")
+ } else if (mode === "station" && /^[A-Z0-9]{1,8}$/.test(id)) {
       openStation(id);
       dest("");
       show(mode);
-      move({ x: stations[id][0], y: stations[id][1], z: 3 });
-    } else if (["about", "saved", "layers", "filters"].includes(mode))
+      if(Object.hasOwn(stations,id))move({ x: stations[id][0], y: stations[id][1], z: 3 });
+    } else if (["changes","about", "saved", "layers", "filters"].includes(mode))
       show(mode);
     else if (mode) show("missing");
   }
@@ -168,6 +192,11 @@ function App({ net, earth }: { net: Network; earth: Earth }) {
     if (follow && active)
       move((v) => ({ ...v, x: active.x, y: active.y, z: Math.max(v.z, 2.3) }));
   }, [active?.x, active?.y, follow]);
+  useEffect(()=>{
+ if(!follow||active||!value?.segment)return
+ const a=stations[value.segment.from],b=stations[value.segment.to]
+ if(a&&b)move({x:(a[0]+b[0])/2,y:(a[1]+b[1])/2,z:Math.min(94,8/Math.max(.04,Math.abs(a[0]-b[0]),Math.abs(a[1]-b[1])))})
+ },[follow,active?.id,value?.segment,stations])
   const q = query.trim().toLowerCase();
   const results = useMemo(() => {
     const match = trains
@@ -181,7 +210,7 @@ function App({ net, earth }: { net: Network; earth: Earth }) {
       )
       .slice(0, 6);
     return { match, codes };
-  }, [q]);
+  }, [q,net]);
   function row(train: Train, start?: number, extra?: string) {
     return (
       <button
@@ -251,7 +280,7 @@ function App({ net, earth }: { net: Network; earth: Earth }) {
             onFocus={() => focus(true)}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
-                if (results.codes[0]?.toLowerCase() === q)
+                if(/^\d{5}$/.test(q))open(q);else if (results.codes[0]?.toLowerCase() === q)
                   board(results.codes[0]);
                 else if (results.match.length) open(results.match[0].n);
                 else if (results.codes.length) board(results.codes[0]);
@@ -281,7 +310,9 @@ function App({ net, earth }: { net: Network; earth: Earth }) {
                     .map((n) => byNumber.get(n))
                     .filter((t): t is Train => !!t)
               ).map((t) => row(t))}
-              {q && !results.match.length && !results.codes.length && (
+              {/^\d{5}$/.test(q)&&!byNumber.has(q)&&<button className="row" onClick={()=>open(q)}>{tr("Look up train","ट्रेन खोजें")} {q}</button>}
+ {/^[a-z]{2,6}$/.test(q)&&!results.codes.includes(q.toUpperCase())&&<button className="row" onClick={()=>board(q.toUpperCase())}>{tr("Station board","स्टेशन बोर्ड")} · {q.toUpperCase()}</button>}
+ {q && !results.match.length && !results.codes.length && (
                 <p>{tr("No archive matches", "संग्रह में कोई मिलान नहीं मिला")}</p>
               )}
             </div>
@@ -295,7 +326,8 @@ function App({ net, earth }: { net: Network; earth: Earth }) {
             <Bookmark />
             <span>{tr("Saved", "सहेजी गई")}</span>
           </button>
-          <button aria-label="Change theme" onClick={() => theme(!light)}>
+          <button aria-label="Service changes" onClick={()=>navigate("/changes")}><Activity/></button>
+ <button aria-label="Change theme" onClick={() => theme(!light)}>
             {light ? <Moon /> : <Sun />}
           </button>
           <button
@@ -316,7 +348,7 @@ function App({ net, earth }: { net: Network; earth: Earth }) {
             tracks,
             light,
             active,
-            selected: t,
+            selected: t,segment:value?.segment,
             showCities: cities,
           }}
           move={(v) => {
@@ -334,7 +366,7 @@ function App({ net, earth }: { net: Network; earth: Earth }) {
           >
             <button
               className="heading"
-              onClick={() => show(panel === "filters" ? "" : "filters")}
+              onClick={() => {if(panel==="filters")scrub(0);show(panel === "filters" ? "" : "filters")}}
             >
               <Activity />
               {tr("Network overview", "रेल नेटवर्क")}
@@ -343,9 +375,12 @@ function App({ net, earth }: { net: Network; earth: Earth }) {
             <section>
               <h1>
                 {visible.length.toLocaleString("en-IN")}{" "}
-                <span>{tr("recent positions", "हालिया स्थान")}</span>
+                <span>{ago?tr("recorded positions","दर्ज स्थान"):tr("recent positions", "हालिया स्थान")}</span>
               </h1>
-              <div className="flex justify-between">
+              <div className="history"><small>{ago?tr("REPLAY","पुराने स्थान")+" · "+new Date(moment).toLocaleString("en-GB",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit",day:"numeric",month:"short"})+" IST":tr("LIVE · LAST 24 HOURS","लाइव · पिछले २४ घंटे")}</small>
+<input type="range" aria-label="History" min={-1440} max={0} value={-ago} onChange={e=>scrub(-Number(e.target.value))}/>
+{ago?<button className="link" onClick={()=>scrub(0)}>{tr("Return to live","लाइव पर लौटें")}</button>:<small>{samples.length} {tr("reports on this device","रिपोर्ट इस डिवाइस पर")}</small>}</div>
+<div className="flex justify-between">
                 <small>{tr("TRAIN TYPES", "ट्रेन श्रेणियाँ")}</small>
                 <button
                   className="link"
@@ -390,7 +425,7 @@ function App({ net, earth }: { net: Network; earth: Earth }) {
               <span>
                 {(
                   {
-                    train: tr("Train details", "ट्रेन विवरण"),
+                    changes:tr("Service changes","सेवा में बदलाव"),lookup:tr("Train lookup","ट्रेन खोजें"),train: tr("Train details", "ट्रेन विवरण"),
                     saved: tr("Saved trains", "सहेजी हुई ट्रेनें"),
                     about: tr("About RailDarshan", "रेलदर्शन के बारे में"),
                     layers: tr("Map layers", "नक्शे की परतें"),
@@ -402,7 +437,9 @@ function App({ net, earth }: { net: Network; earth: Earth }) {
                 <X />
               </button>
             </div>
-            {panel === "train" && selection && t && (
+            {panel==="changes"&&<Departures open={open} hi={hi}/>}
+ {panel==="lookup"&&<p>{lookup} · {schedule?.error?tr("Schedule unavailable","समय सारणी उपलब्ध नहीं")+" · "+schedule.error:tr("Fetching timetable…","समय सारणी लोड हो रही है…")}</p>}
+ {panel === "train" && selection && t && (
               <>
                 <div className="actions">
                   <b style={{ color: colors[t.type] }}>
@@ -450,10 +487,13 @@ function App({ net, earth }: { net: Network; earth: Earth }) {
                       : "CURRENT RUN")}
                 </small>
                 <p>{live.text}</p>
+ {value?.exceptions?.map(e=><p key={e}>{e}</p>)}
+ {value?.nextStation&&<p>{tr("Next halt","अगला स्टेशन")} · {name(value.nextStation)}</p>}
+ <small>{geo?.data?tr("RailRadar route","रेलरडार मार्ग"):tr("Station connections","स्टेशन मार्ग")}</small>
                 {value?.formation?.length ? (
                   <details className="coachList">
                     <summary>
-                      {countText(consist(value.formation))} · View order
+                      {countText(consist(value.formation))} · {tr("View order","क्रम देखें")}
                     </summary>
                     {consist(value.formation).map((car, i) => (
                       <div key={i}>
@@ -465,10 +505,10 @@ function App({ net, earth }: { net: Network; earth: Earth }) {
                     ))}
                   </details>
                 ) : (
-                  <p>Formation unavailable</p>
+                  <p>{tr("Formation unavailable","कोच क्रम उपलब्ध नहीं")}</p>
                 )}
                 <label>
-                  Origin date{" "}
+                  {tr("Origin date","प्रस्थान तिथि")}{" "}
                   <input
                     aria-label="Origin date"
                     type="date"
@@ -487,7 +527,7 @@ function App({ net, earth }: { net: Network; earth: Earth }) {
                 </label>
                 {selection.start !== undefined && (
                   <button className="link" onClick={() => open(t.n)}>
-                    Find current run
+                    {tr("Find current run","वर्तमान यात्रा खोजें")}
                   </button>
                 )}
                 {value && (
@@ -515,10 +555,10 @@ function App({ net, earth }: { net: Network; earth: Earth }) {
                   </>
                 )}
                 <div className="actions">
-                  {active && (
+                  {(active||value?.segment) && (
                     <Button variant="outline" onClick={() => track(!follow)}>
                       <Navigation />
-                      {follow ? "Following" : "Follow"}
+                      {follow ? tr("Following","अनुसरण जारी") : tr("Follow","अनुसरण करें")}
                     </Button>
                   )}
                   <Button onClick={() => navigate("/ride" + journeyPath)}>
@@ -529,8 +569,11 @@ function App({ net, earth }: { net: Network; earth: Earth }) {
                 <button className="link" onClick={live.refresh}>
                   {tr("Check running status", "ट्रेन की स्थिति देखें")}
                 </button>
-                <p>{status}</p>
-                <small>ARCHIVED TIMETABLE · {t.stops.length} STOPS</small>
+                <button className="row" onClick={()=>postcard(t,stations)}>{tr("Download route postcard","मार्ग पोस्टकार्ड डाउनलोड करें")}</button>
+<p>{status}</p>
+                {schedule?.data?<><small>RailRadar · {schedule.data.days.join(' · ').toUpperCase()} · IST</small>
+ {schedule.data.stops.map((r,i)=><button className={"stop "+(value?.atStation===r.code?"next":"")} key={i} onClick={()=>board(r.code)}><MapPin/>{r.name} · {r.code}<span>{r.arrival||r.departure}{r.arrival&&r.departure?' / '+r.departure:''}{r.day>1?' +'+(r.day-1):''}</span></button>)}</>:base.trains.includes(t)||base.trains.includes(selection.t)?<>
+ <small>ARCHIVED TIMETABLE · {t.stops.length} STOPS</small>
                 {t.stops.map(([i, a, d], j) => (
                   <button
                     className={
@@ -546,12 +589,13 @@ function App({ net, earth }: { net: Network; earth: Earth }) {
                       {a >= 1440 ? " +" + Math.floor(a / 1440) : ""}
                     </span>
                   </button>
-                ))}
+                ))}</>:<p>{schedule?.error||"…"}</p>}
               </>
             )}
-            {panel === "saved" &&
+            {panel==="saved"&&cloudEnabled&&<Suspense fallback="…"><Cloud hi={hi} saved={saved} restore={numbers=>{save(numbers);try{localStorage.setItem('saved',JSON.stringify(numbers))}catch{}}}/></Suspense>}
+{panel === "saved" &&
               (saved.length ? (
-                saved.map((n) => byNumber.has(n) && row(byNumber.get(n)!))
+                saved.map((n) => byNumber.has(n) ? row(byNumber.get(n)!) : <button key={n} className="row" onClick={()=>open(n)}>{n}</button>)
               ) : (
                 <p>
                   {tr(
@@ -565,7 +609,8 @@ function App({ net, earth }: { net: Network; earth: Earth }) {
                 <h2>
                   {name(station)} · {station}
                 </h2>
-                <p>Historical route directory · no live arrival board</p>
+                <Departures key={station} station={station} open={open} hi={hi}/>
+ <button className="link" onClick={()=>navigate("/changes")}>{tr("View service changes","सेवा में बदलाव देखें")}</button>
                 <label>
                   <Route /> {tr("Direct trains to", "यहाँ तक सीधी ट्रेनें")}
                   <select
@@ -593,7 +638,7 @@ function App({ net, earth }: { net: Network; earth: Earth }) {
                       ))}
                   </select>
                 </label>
-                <small>ARCHIVED SERVICES</small>
+                <small>{tr("ROUTE DIRECTORY · INCLUDES ARCHIVED SERVICES","मार्ग सूची · पुराने रिकॉर्ड सहित")}</small>
                 {events.map((e) => row(e.t))}
                 {!events.length && (
                   <p>{tr("No matching routes.", "इस समय में कोई ट्रेन नहीं है।")}</p>
@@ -614,13 +659,13 @@ function App({ net, earth }: { net: Network; earth: Earth }) {
             )}
             {panel === "about" && (
               <>
-                <h2>India in motion</h2>
+                <h2>{tr("India in motion","गतिशील भारत")}</h2>{categories.map(k=><div key={k} className="type"><i style={{background:colors[k]}}/>{k}<b>{base.trains.filter(t=>t.type===k).length}</b></div>)}
                 <p>
-                  {trains.length} archived services ·{" "}
+                  {base.trains.length} archived services ·{" "}
                   {Object.keys(stations).length} station points
                 </p>
                 <p>
-                  Search uses a historical directory. Open a train to request
+                  Search combines a historical directory and five-digit RailRadar lookups. Open a train to request
                   its current run. Only reports under five minutes old with
                   coordinates or a reported station appear on the map. Station
                   pins use archived coordinates. The 3D model is illustrative
@@ -681,12 +726,12 @@ function App({ net, earth }: { net: Network; earth: Earth }) {
         <footer className="glass liveFooter">
           <div className="time">
             <b>
-              {replayClock(time)} <span>IST</span>
+              {replayClock(time-ago)} <span>IST</span>
             </b>
-            <small>INDIA TIME</small>
+            <small>{ago?tr("REPLAY","पुराने स्थान"):tr("INDIA TIME","भारतीय समय")}</small>
           </div>
           <span>
-            {t
+            {ago?tr("Recorded reports only","केवल दर्ज रिपोर्ट"):t
               ? live.text
               : live.configured === false
                 ? "Live provider not connected · directory only"
