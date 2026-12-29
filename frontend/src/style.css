@@ -12,7 +12,7 @@
   --ink: #f1f6fc;
   --dim: #98adc1;
   --line: #2a3d50;
-  --accent: #52e9c4;
+  --accent: #80acff;
   font:
     14px "Manrope Variable",
     sans-serif;
@@ -23,7 +23,7 @@
   --ink: #122b45;
   --dim: #52697b;
   --line: #ccdae5;
-  --accent: #008267;
+  --accent: #245ee6;
 }
 main {
   height: 100dvh;
@@ -641,3 +641,21 @@ progress {
 .geoBtns{flex-wrap:wrap}
 .missingFormation select{display:block;margin-top:5px;padding:4px 7px;max-width:100%;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--accent)}
 @media(max-width:520px){.ridebar{gap:8px;padding:10px}.missingFormation select{width:156px}.geoHUD{top:170px}.cameras{gap:2px}.cameras button{padding:6px}}
+.modePicker,.playback>div{display:flex;gap:6px;margin:12px 0}
+.modePicker button,.playback button{flex:1;padding:6px 3px;border-radius:7px;font-size:12px;background:var(--line)}
+.modePicker button[aria-pressed=true],.playback button[aria-pressed=true]{background:#2563eb;color:white}
+.playback{font-size:12px;display:grid;gap:11px;margin-bottom:18px}
+.playback [data-slot=slider-track]{height:5px;background:var(--line);position:relative}
+.playback [data-slot=slider-range]{height:100%;background:#2563eb}
+.playback [data-slot=slider-thumb]{background:#2563eb;border:2px solid white}
+.playback input{color:inherit;background:var(--line);padding:7px;border-radius:6px;width:100%;font:inherit}
+.playback small{letter-spacing:normal}
+@media(max-width:410px){nav{gap:8px}.brand{font-size:15px}.brand img{margin-right:5px;width:26px}}
+.map .vectorMap{position:absolute;inset:0;width:100%;height:100%}
+.mapChoice,.minimum{font-size:12px;display:flex;justify-content:space-between;width:100%;margin:12px auto;color:var(--accent)}
+.minimum{flex-direction:column;gap:6px;align-items:stretch}
+.dash .time b{font-size:13px}
+.simDetail {font-size:13px;padding:12px;margin:10px 0;border-radius:12px;background:var(--line)}
+.simDetail button:first-child{float:right}
+.simDetail progress{width:42%;accent-color:#3065f1}
+.simDetail .link{display:block;margin-top:9px}

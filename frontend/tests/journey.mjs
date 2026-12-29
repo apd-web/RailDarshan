@@ -14,7 +14,7 @@ try {
     errors.push(err.message);
     console.log(err.message);
   });
-  const base = "http://127.0.0.1:5173";
+  const base = process.env.BASE_URL || "http://127.0.0.1:5173";
   await page.goto(base + "/train/12951");
   await page.getByText("Full journey").click();
   await page.locator(".wideJourney").waitFor();

@@ -56,7 +56,8 @@ type Props = {
   runs: Run[];
   pick: (r: Run) => void;
   station: (c: string) => void;
-  selected?: Train;segment?:{from:string,to:string};
+  selected?: Train;
+  segment?: { from: string; to: string };
   active?: Run;
   tracks: boolean;
   showCities: boolean;
@@ -70,7 +71,8 @@ export function Atlas({
   runs,
   pick,
   station,
-  selected,segment,
+  selected,
+  segment,
   active,
   tracks,
   showCities,
@@ -155,24 +157,34 @@ export function Atlas({
     }
     if (selected) {
       const p = lines([
-        selected.geometry??selected.path.map((k) => net.stations[k].slice(0, 2) as number[]),
+        selected.geometry ??
+          selected.path.map((k) => net.stations[k].slice(0, 2) as number[]),
       ]);
       stroke(p, "#02111e99", 6);
       stroke(p, colors[selected.type], 3);
     }
     c.restore();
- if(segment){
- const a=net.stations[segment.from],b=net.stations[segment.to]
- if(a&&b){
- c.save();c.strokeStyle="#ffba53";c.lineWidth=4;c.setLineDash([7,6])
- c.beginPath();c.moveTo(lon(a[0]),lat(a[1]));c.lineTo(lon(b[0]),lat(b[1]));c.stroke()
- c.setLineDash([])
- for(const p of [a,b]){
- c.beginPath();c.arc(lon(p[0]),lat(p[1]),7,0,2*Math.PI);c.stroke()
- }
- c.restore()
- }
- }
+    if (segment) {
+      const a = net.stations[segment.from],
+        b = net.stations[segment.to];
+      if (a && b) {
+        c.save();
+        c.strokeStyle = "#ffba53";
+        c.lineWidth = 4;
+        c.setLineDash([7, 6]);
+        c.beginPath();
+        c.moveTo(lon(a[0]), lat(a[1]));
+        c.lineTo(lon(b[0]), lat(b[1]));
+        c.stroke();
+        c.setLineDash([]);
+        for (const p of [a, b]) {
+          c.beginPath();
+          c.arc(lon(p[0]), lat(p[1]), 7, 0, 2 * Math.PI);
+          c.stroke();
+        }
+        c.restore();
+      }
+    }
     c.textAlign = "center";
     c.textBaseline = "middle";
     for (const [a, b, name] of labels) {
@@ -250,17 +262,24 @@ export function Atlas({
       c.beginPath();
       if (r.heading === undefined) c.arc(0, 0, 7, 0, Math.PI * 2);
       else {
-        c.moveTo(0, -12);
-        c.quadraticCurveTo(2, -12, 8, 7);
-        c.quadraticCurveTo(9, 10, 6, 9);
-        c.lineTo(0, 6);
-        c.lineTo(-6, 9);
-        c.quadraticCurveTo(-9, 10, -8, 7);
-        c.quadraticCurveTo(-2, -12, 0, -12);
+        c.roundRect(-7, -13, 14, 26, [7, 7, 3, 3]);
+        c.strokeStyle = "white";
+        c.lineWidth = 1.5;
       }
       c.fill();
       c.stroke();
       c.shadowBlur = 0;
+      if (r.heading !== undefined) {
+        c.fillStyle = "#122a46";
+        c.beginPath();
+        c.roundRect(-5, -9, 10, 6, 2);
+        c.fill();
+        c.fillStyle = "white";
+        c.fillRect(-3.8, 0, 7.6, 8);
+        c.fillStyle = "#385579";
+        c.fillRect(-2.8, 1, 5.6, 2);
+        c.fillRect(-2.8, 5, 5.6, 2);
+      }
       c.rotate(-(r.heading ?? 0));
       if (current) {
         c.strokeStyle = color;

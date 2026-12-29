@@ -17,7 +17,7 @@ try {
     if (m.type() === "error") console.log(m.text());
   });
   page.setDefaultTimeout(18000);
-  await page.goto("http://127.0.0.1:5173/");
+  await page.goto((process.env.BASE_URL || "http://127.0.0.1:5173") + "/map");
   const clock = page.locator(".time b");
   async function ticking(el) {
     const before = await el.innerText();
@@ -34,7 +34,9 @@ try {
   await page.getByText("recorded positions", { exact: true }).waitFor();
   await page.getByText("Return to live", { exact: true }).click();
   assert.equal(await replay.inputValue(), "0");
-  await page.goto("http://127.0.0.1:5173/ride/12951");
+  await page.goto(
+    (process.env.BASE_URL || "http://127.0.0.1:5173") + "/ride/12951",
+  );
   await page.waitForSelector(".scene canvas");
   await ticking(page.locator(".ridebar time"));
   await page.screenshot({ path: "/private/tmp/front.png" });
@@ -48,7 +50,9 @@ try {
   await page.getByLabel("Exit ride").click();
   await page.setViewportSize({ width: 960, height: 600 });
   await page.clock.setFixedTime(new Date("2026-12-28T22:00:00+05:30"));
-  await page.goto("http://127.0.0.1:5173/ride/12951");
+  await page.goto(
+    (process.env.BASE_URL || "http://127.0.0.1:5173") + "/ride/12951",
+  );
   await page.waitForSelector(".scene canvas");
   await page.waitForTimeout(1100);
   await page.screenshot({ path: "/private/tmp/railnight.png" });

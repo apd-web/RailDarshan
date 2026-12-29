@@ -1,3 +1,5 @@
+import { betaApi } from "./beta.mjs";
+import { localStore } from "./localStore.mjs";
 import { createServer } from "node:http";
 import { createApi } from "./api.mjs";
 import {
@@ -52,6 +54,19 @@ const api = createApi(process.env, fetch, Date.now, {
     renameSync(tmp, file);
   },
 });
+const db = localStore(join(dir, ".beta.sqlite"));
+const handle = betaApi({ db, env: process.env, rail: api });
+const expire = () => {
+  db.query("DELETE FROM sessions WHERE expires<=?", Date.now()).catch(() =>
+    console.error("session cleanup failed"),
+  );
+  db.query(
+    "DELETE FROM unlocks WHERE day < ?",
+    new Date(Date.now() - 86400000).toISOString().slice(0, 10),
+  ).catch(() => console.error("usage cleanup failed"));
+};
+expire();
+setInterval(expire, 3600000).unref();
 const types = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript",
@@ -70,7 +85,10 @@ const server = createServer(async (req, res) => {
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("X-Frame-Options", "SAMEORIGIN");
     const { pathname } = new URL(req.url, "http://localhost");
-    if (!["GET", "HEAD"].includes(req.method)) {
+    if (
+      !["GET", "HEAD"].includes(req.method) &&
+      !pathname.startsWith("/api/")
+    ) {
       res.writeHead(405);
       return res.end();
     }
@@ -84,7 +102,26 @@ const server = createServer(async (req, res) => {
         res.writeHead(429, { "Content-Type": "application/json" });
         return res.end('{"error":"Too many requests"}');
       }
-      const response = await api(req.url);
+      let body = "";
+      if (!["GET", "HEAD"].includes(req.method)) {
+        req.setEncoding("utf8");
+        for await (const chunk of req) {
+          body += chunk;
+          if (body.length > 4096) {
+            res.writeHead(413);
+            return res.end();
+          }
+        }
+      }
+      const response = await handle(
+        new Request(new URL(req.url, "http://localhost"), {
+          method: req.method === "HEAD" ? "GET" : req.method,
+          headers: req.headers,
+          body: body || undefined,
+        }),
+      );
+      const cookie = response.headers.get("Set-Cookie");
+      if (cookie) res.setHeader("Set-Cookie", cookie);
       res.writeHead(response.status, {
         "Content-Type": "application/json",
         "Cache-Control": "no-store",

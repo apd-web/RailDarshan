@@ -1,5 +1,17 @@
 export const colors = {
-  "Vande Bharat":"#96d5ff",
+  "Vande Bharat": "#96d5ff",
+  DEMU: "#64dbf2",
+  MEMU: "#ffc56d",
+  Suburban: "#ff8db4",
+  Passenger: "#53ce86",
+  "Garib Rath": "#aac16f",
+  "Sampark Kranti": "#f59863",
+  Heritage: "#eb94ff",
+  Special: "#eb7446",
+  Parcel: "#9eafff",
+  Freight: "#92aba7",
+  Tejas: "#ffab3f",
+  "Amrit Bharat": "#fc9244",
   Rajdhani: "#ff667a",
   Duronto: "#ffc653",
   Shatabdi: "#bd93ff",
@@ -13,7 +25,7 @@ export type Train = {
   name: string;
   type: Category;
   km: number;
-  geometry?:[number,number][];
+  geometry?: [number, number][];
   path: string[];
   stops: [number, number, number][];
   dist: number[];

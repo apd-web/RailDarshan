@@ -25,7 +25,9 @@ try {
       },
     });
   });
-  await page.goto("http://127.0.0.1:5173/train/12951");
+  await page.goto(
+    (process.env.BASE_URL || "http://127.0.0.1:5173") + "/train/12951",
+  );
   await page.waitForSelector("text=55 km/h");
   assert.equal(count, 1);
   await page.clock.fastForward(61000);

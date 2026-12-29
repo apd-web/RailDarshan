@@ -13,3 +13,4 @@ backend/.quota.*
 *.key
 *serviceAccount*.json
 *firebase-adminsdk*.json
+backend/.beta.sqlite*

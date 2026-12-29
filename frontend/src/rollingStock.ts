@@ -71,6 +71,18 @@ export function rollingStock(type: Category, night: boolean, layout: Car[]) {
     ivory = "#f6f2df";
   const livery = {
     "Vande Bharat": "#e7eef6",
+    DEMU: "#22609a",
+    MEMU: "#22609a",
+    Suburban: "#22609a",
+    Passenger: "#22609a",
+    "Garib Rath": "#22609a",
+    "Sampark Kranti": "#22609a",
+    Heritage: "#22609a",
+    Special: "#22609a",
+    Parcel: "#22609a",
+    Freight: "#22609a",
+    Tejas: "#22609a",
+    "Amrit Bharat": "#22609a",
     Rajdhani: "#bc2829",
     Express: "#21558b",
     Superfast: "#ac2523",

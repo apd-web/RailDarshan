@@ -11,7 +11,22 @@ const point = (p) =>
   p[1] <= 39;
 function kind(t) {
   const s = (t.type + " " + t.name).toLowerCase();
-  if (/suburban|passenger|memu|demu|local\b/.test(s)) return;
+  if (/\blocal\b|\bemu\b/.test(s)) return "Suburban";
+  for (const k of [
+    "MEMU",
+    "DEMU",
+    "Suburban",
+    "Garib Rath",
+    "Amrit Bharat",
+    "Tejas",
+    "Sampark Kranti",
+    "Heritage",
+    "Parcel",
+    "Freight",
+    "Special",
+    "Passenger",
+  ])
+    if (s.includes(k.toLowerCase())) return k;
   if (s.includes("vande bharat")) return "Vande Bharat";
   for (const k of ["Shatabdi", "Duronto", "Rajdhani", "Superfast"])
     if (s.includes(k.toLowerCase())) return k;

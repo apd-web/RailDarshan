@@ -1,3 +1,4 @@
+import { identify } from "../../backend/beta.mjs";
 import { initializeApp, deleteApp } from "firebase/app";
 import {
   getAuth,
@@ -24,6 +25,13 @@ connectAuthEmulator(auth, "http://127.0.0.1:9099");
 connectFirestoreEmulator(db, "127.0.0.1", 8080);
 try {
   const { user } = await signInAnonymously(auth);
+  assert.equal(
+    await identify(await user.getIdToken(), {
+      FIREBASE_EMULATORS: "true",
+      FIREBASE_API_KEY: "demo-raildarshan",
+    }),
+    user.uid,
+  );
   const ref = doc(db, "favourites", user.uid);
   await setDoc(ref, { numbers: ["12951"] });
   assert.deepEqual((await getDocFromServer(ref)).data().numbers, ["12951"]);

@@ -1,6 +1,15 @@
 # RailDarshan
 
-A live-report railway tracker with a historical Indian express train directory and a Three.js model viewer. No provider credentials are included. Without a live feed there are no train pins, generated arrivals, timetable playback, or simulated speeds. A stationary illustrative train is available in the model viewer.
+RailDarshan is an individual railway explorer in free beta. Search a historical directory of 4,058 services and 7,221 station points. Live requests are paused by default. No paid plan, billing integration or team workspace is enabled.
+
+## Explore the beta
+
+- Open `/` to search train numbers, stations or a pair such as `Mumbai to Delhi`. Direct services are ordered by archived duration. Station pages separate scheduled arrivals and departures from any provider reports.
+- Open `/map` for reports or choose **Simulate** to animate the historical timetable. Simulation assumes daily operation and interpolates between archive points. It never produces live reports or consumes live unlocks. The optional geographic map requests external OpenFreeMap tiles. The offline atlas works without them.
+- Open `/nearby` to find the closest archived stations using device location. Open `/saved` for bookmarks, Google sign-in and manual Firestore backup. The app allows three local guest saves and ten free account saves. Bookmarks are device-local after sign-out.
+- The last eight viewed train numbers sync for signed-in users. Guests have separate browser history. Clear recent history from the home page. The private `/passport` stores self-recorded full journeys, notes and archive distance totals. Trips can be exported or deleted.
+- Open `/pricing` for a consent-based waitlist. Proposed Pro is ₹49/month for one person with 25 distinct daily journeys and three simultaneous monitors. Team is ₹499/month for five seats with 100 shared daily journeys and ten monitors. These are hypotheses. The form stores interest only and sends no email.
+- When licensed live tracking is enabled, a guest can view three distinct successful live journeys per IST day. Signing in merges that browser’s guest journeys into ten total. The key is train number plus origin departure date. Failures, repeat views and archive features cost no unlocks. A guest is identified by a 30-day HTTP-only cookie. Clearing it or changing browsers resets the anonymous identity. The provider’s separate monthly cap remains essential.
 
 ## Start the full app
 
@@ -44,9 +53,9 @@ The [DataMeet](https://github.com/datameet/railways) CC0 archive supplies histor
 
 Generated files are included. To refresh upstream snapshots run npm --prefix backend run download then npm --prefix backend run data. Review changes before publishing.
 
-Run npm --prefix backend test and npm --prefix frontend test. Run npm --prefix frontend run build to prepare the static frontend with offline assets. The production Node server handles SPA routes and /api. Put HTTPS in front of it. The external 3D map and live requests require connectivity.
+Run npm --prefix backend test and npm --prefix frontend test. Run npm --prefix frontend run build to prepare the static frontend with offline assets. The production Node server handles SPA routes and /api. Put HTTPS in front of it. The external maps and live requests require connectivity. Large model and geography bundles are cached after first use.
 
-With both dev servers running and Chrome installed, run node tests/formation.mjs, node tests/live.mjs, node tests/geo.mjs, node tests/visual.mjs and node tests/browser.mjs from frontend. Provider fixtures and mock GPS exist only in tests. For offline checks serve the production build with npm run preview -- --host 127.0.0.1 and run node tests/offline.mjs in another terminal.
+With both dev servers running and Chrome installed, run node tests/beta.mjs, node tests/formation.mjs, node tests/live.mjs, node tests/geo.mjs, node tests/visual.mjs and node tests/browser.mjs from frontend. Provider fixtures and mock GPS exist only in tests. Use BASE_URL=http://localhost:5173 if your server listens on IPv6 localhost. For offline checks serve the production build with npm run preview -- --host 127.0.0.1 and run node tests/offline.mjs in another terminal.
 
 ## Journey details and model inspection
 

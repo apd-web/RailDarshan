@@ -20,6 +20,15 @@ for (const row of read("schedules")) {
   groups.get(row.train_number).push(row);
 }
 const types = {
+  DEMU: "DEMU",
+  MEMU: "MEMU",
+  Pass: "Passenger",
+  GR: "Garib Rath",
+  SKr: "Sampark Kranti",
+  Toy: "Heritage",
+  Hyd: "Suburban",
+  Klkt: "Suburban",
+  Del: "Suburban",
   Raj: "Rajdhani",
   Drnt: "Duronto",
   Shtb: "Shatabdi",
@@ -33,7 +42,7 @@ const trains = [],
   used = {},
   counts = {};
 for (const { properties: p } of read("trains").features) {
-  const type = types[p.type],
+  const type = /special/i.test(p.name) ? "Special" : types[p.type],
     n = p.number;
   if (!type || !/^\d{5}$/.test(n) || !groups.has(n) || !p.distance) continue;
   const rows = groups.get(n).sort((a, b) => a.id - b.id);

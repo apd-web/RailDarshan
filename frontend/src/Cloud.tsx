@@ -23,7 +23,7 @@ type Config = {
   authDomain?: string;
   emulated?: boolean;
 };
-function services(config: Config) {
+export function services(config: Config) {
   const existing = getApps()[0];
   const app =
     existing ??
@@ -38,6 +38,10 @@ function services(config: Config) {
     connectFirestoreEmulator(db, "127.0.0.1", 8080);
   }
   return { auth, db };
+}
+export const observe = onAuthStateChanged;
+export function login(config: Config) {
+  return signInWithPopup(services(config).auth, new GoogleAuthProvider());
 }
 export default function Cloud({
   saved,
@@ -74,12 +78,19 @@ export default function Cloud({
           note(hi ? "कोई बैकअप नहीं" : "No backup found");
           return;
         }
-        restore([
+        const combined = [
           ...new Set([
             ...saved,
             ...data.filter((v) => typeof v === "string" && /^\d{5}$/.test(v)),
           ]),
-        ]);
+        ];
+        if (combined.length > 10) {
+          note(
+            "A free account can save up to ten trains. Remove some favourites before merging.",
+          );
+          return;
+        }
+        restore(combined);
       } else if (
         confirm(
           hi

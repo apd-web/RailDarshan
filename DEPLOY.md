@@ -7,7 +7,7 @@ This is the simplest path for a paused account. It runs the compiled React app, 
 1. Use a Linux host with Node 22.13+ and npm. Set the repository root as the working directory.
 2. Use `npm run setup && npm run check` as the build command. This installs locked frontend dependencies, runs tests, compiles the PWA and starts a temporary server for deployment checks.
 3. Set runtime variables `HOST=0.0.0.0`, `NODE_ENV=production`, `RAILRADAR_ENABLED=false` and `STATUS_LIMIT=0`. Accept the host-provided PORT. Omit all provider keys while paused.
-4. Use `npm start`. Route HTTPS to this service, including /api. Check /api/health for ok true, configured false and paused true. Open /train/12951 and refresh. An archive timetable should appear.
+4. Set `QUOTA_DIR` to an existing writable, persistent directory outside the public tree. Use `npm start`. Route HTTPS to this service, including /api. Check /api/health for ok true, configured false and paused true. Open /train/12951 and refresh. An archive timetable should appear.
 5. Keep the same origin for frontend and API. Do not cache /api or sw.js at a proxy. Set per-client rate limits at the proxy. Behind a reverse proxy the built-in IP guard sees the proxy address.
 
 Alternatively build the Dockerfile from the project root. It copies compiled assets and server code into an unprivileged runtime image. With Docker Compose v2.24+ run `docker compose up -d --build`. The service binds to 127.0.0.1:8787 for a local HTTPS reverse proxy. The usage volume survives restarts. Keep backend/.env private. The sample file is optional.
@@ -35,3 +35,28 @@ The checked-in firebase.json sends /api/** to a Cloud Run service named raildars
 ## Before resuming live reports
 
 Use a single Node instance with a persistent writable QUOTA_DIR outside the public assets. Use one shared budget per provider key. The guard counts upstream attempts per UTC month. Preserve the previous .quota.json when migrating a budget and account for other usage shown by the provider. Multiple replicas need a shared atomic counter before enabling feeds. Keep the app paused until you have reviewed the provider terms, cost and public rate limits. To stop all calls, set RAILRADAR_ENABLED=false, set STATUS_LIMIT=0 and restart.
+
+## Beta storage and access
+
+Node uses built-in SQLite. Startup applies the idempotent schema in backend/migrations. Keep .beta.sqlite, its WAL and the separate provider quota file on a persistent volume. The development default is backend/. Run a single Node instance. Back up with a SQLite-aware tool, test restore and restrict database access. An ephemeral filesystem loses waitlist, passport, recent history and usage data. Do not ship this configuration to stateless Cloud Run.
+
+The account endpoints verify Firebase bearer ID tokens with Identity Toolkit. Configure the web key to allow this server-side lookup. Never accept a UID sent as a request field. Existing Firestore favourites remain separate. Set ADMIN_UIDS to a comma-separated list of trusted Firebase UIDs without spaces. By default no account can open /admin. Administrators see aggregate counts and can add a provider pause. Clearing it cannot override disabled environment settings.
+
+| Endpoint under /api/v1 | Behaviour |
+| --- | --- |
+| GET /plans | Beta limits, proposed plans and checkout status |
+| GET /me, /me/usage, /me/entitlements | Current plan and daily usage |
+| GET /trains/{number}/live | Same quota gate as unversioned API |
+| GET, POST, DELETE /me/history | Last eight train numbers per signed-in user |
+| GET, POST, DELETE /passport | Owner-scoped journeys |
+| POST /waitlist | Requires email, pro or team plan, and explicit consent |
+| GET /admin/overview | Aggregates and pause audit |
+| POST /admin/feature-flags | Boolean paused field |
+
+The waitlist stores normalized email, plan and signup time. Duplicates are ignored per email and plan. Before public signup, publish a privacy notice with a deletion contact and retention period. Remove withdrawn addresses from storage. Expired guest sessions and old unlock records are pruned automatically. The account history and passport controls delete their respective records. Firebase account deletion does not cascade to SQLite.
+
+## Optional Workers staging
+
+wrangler.jsonc is a deployment template. No cloud database is provisioned by this repository. Build the frontend, create a dedicated D1 database, replace the placeholder database ID, apply backend/migrations to that binding and configure the Firebase runtime settings and ADMIN_UIDS. The worker expects DB, RATE and ASSETS bindings. Run staging checks for SPA fallback, Google login, owner isolation, waitlist persistence, rate limits and scheduled cleanup before publishing. It deliberately omits provider credentials. Node data is independent and is not automatically migrated.
+
+Keep the ₹1,000 monthly ceiling by leaving paid services off. Check actual hosting quotas and external map and data terms before launch. Commercial live tracking, multi-instance provider metering, alerts, payments and the five-seat business suite remain outside this individual beta.

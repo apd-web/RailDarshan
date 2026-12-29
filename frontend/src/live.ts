@@ -1,3 +1,4 @@
+import { trackingHeaders } from "./access";
 import { useState, useEffect } from "react";
 import { date, type Network } from "./engine";
 
@@ -45,6 +46,8 @@ export type Report = {
 };
 type Entry = { value?: Report; reason?: string };
 const messages: Record<string, string> = {
+  "sign-in": "Sign in to track up to ten journeys a day",
+  "daily-limit": "Daily limit reached · resets at midnight IST",
   paused: "RailRadar paused · no credits used",
   unconfigured: "Live provider not connected",
   credentials: "Provider access unavailable",
@@ -114,15 +117,28 @@ export function useTracking(
       .catch(() => connected(false));
   }, []);
   useEffect(() => {
+    const reset = () => {
+      save({});
+      retry((i) => i + 1);
+    };
+    window.addEventListener("rd-auth", reset);
+    return () => window.removeEventListener("rd-auth", reset);
+  }, []);
+  useEffect(() => {
     if (!key || !health || health.paused) return;
+    let blockedDay = "";
     let stopped = false,
       controller: AbortController | undefined;
     async function refresh() {
-      if (document.hidden || controller) return;
+      const day = new Date(Date.now() + 19800000).toISOString().slice(0, 10);
+      if (document.hidden || controller || blockedDay === day) return;
       controller = new AbortController();
       let result: Entry;
       try {
+        const auth = await trackingHeaders();
+        if (stopped) return;
         const response = await fetch(key, {
+          headers: auth,
           cache: "no-store",
           signal: AbortSignal.any([
             controller.signal,
@@ -130,7 +146,11 @@ export function useTracking(
           ]),
         });
         const v = await response.json();
-        if (!response.ok) throw Error();
+        if (!response.ok && !v.reason) throw Error();
+        if (v.available || v.reason === "daily-limit" || v.reason === "sign-in")
+          window.dispatchEvent(new Event("rd-usage"));
+        if (v.reason === "daily-limit" || v.reason === "sign-in")
+          blockedDay = day;
         connected(v.reason !== "unconfigured");
         result =
           v.available &&

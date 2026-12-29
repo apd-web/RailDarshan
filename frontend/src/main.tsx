@@ -43,6 +43,7 @@ import {
   prepare,
   colors,
   replayClock,
+  clock,
   date,
   ist,
   type Category,
@@ -51,10 +52,14 @@ import {
 } from "./engine";
 import "@fontsource-variable/manrope";
 import "./style.css";
+import Dashboard from "./Dashboard";
+import { useAccount, useRecent } from "./access";
+import { useSimulation, Playback } from "./Playback";
 import { postcard } from "./postcard";
 import { useHistory, snapshots } from "./history";
 const Cloud = lazy(() => import("./Cloud"));
 
+const GeoAtlas = lazy(() => import("./GeoAtlas"));
 const Ride = lazy(() => import("./Ride"));
 const categories = Object.keys(colors) as Category[];
 const root = createRoot(document.querySelector("#root")!);
@@ -74,6 +79,11 @@ function App({ net: base, earth }: { net: Network; earth: Earth }) {
   const time = now / 60000 + 330;
   const [view, move] = useState(home);
   const [expanded, expand] = useState(false);
+  const [vector, setVector] = useState(false);
+  const [mapError, setMapError] = useState(false);
+  const [minimum, minSpeed] = useState(0);
+  const [page, setPage] = useState(() => location.pathname.split("/")[1]);
+  const [simulation, simulate] = useState(false);
   const [panel, show] = useState(""),
     [query, search] = useState(""),
     [focused, focus] = useState(false);
@@ -82,7 +92,7 @@ function App({ net: base, earth }: { net: Network; earth: Earth }) {
   const [station, openStation] = useState(""),
     [destination, dest] = useState("");
   const [hidden, hide] = useState<Category[]>([]),
-    [light, theme] = useState(false),
+    [light, theme] = useState(() => !document.cookie.includes("theme=dark")),
     [tracks, rails] = useState(true),
     [cities, labels] = useState(true);
   const [saved, save] = useState<string[]>(() => {
@@ -101,6 +111,19 @@ function App({ net: base, earth }: { net: Network; earth: Earth }) {
   const live = useTracking(selection?.t.n, selection?.start, net.stations, now);
   const paused = live.health?.paused;
   const config = live.health?.firebase;
+  const account = useAccount(
+    config,
+    date(Math.floor(time / 1440)),
+    !live.health && live.configured === undefined,
+  );
+  const playback = useSimulation(base, simulation);
+  useEffect(() => {
+    document.cookie =
+      "theme=" +
+      (light ? "light" : "dark") +
+      "; path=/; max-age=31536000; SameSite=Lax";
+  }, [light]);
+  const historyList = useRecent(account, selection?.t.n);
   const schedule = useFeed<Schedule>(
     number && paused === false ? "trains/" + number + "/schedule" : undefined,
   );
@@ -128,11 +151,18 @@ function App({ net: base, earth }: { net: Network; earth: Earth }) {
   const samples = useHistory(active, value?.updatedAt);
   const [ago, scrub] = useState(0);
   const moment = now - ago * 60000;
-  const runs = ago ? snapshots(samples, moment) : currentRuns;
+  const runs = simulation
+    ? playback.runs
+    : ago
+      ? snapshots(samples, moment)
+      : currentRuns;
   const byNumber = useMemo(() => new Map(trains.map((t) => [t.n, t])), [net]);
   const visible = runs
     .filter(
-      (r) => byNumber.has(r.n) && !hidden.includes(byNumber.get(r.n)!.type),
+      (r) =>
+        (!simulation || ("speed" in r && Number(r.speed) >= minimum)) &&
+        byNumber.has(r.n) &&
+        !hidden.includes(byNumber.get(r.n)!.type),
     )
     .sort(
       (a, b) =>
@@ -142,6 +172,7 @@ function App({ net: base, earth }: { net: Network; earth: Earth }) {
   const name = (code: string) => stations[code]?.[2] || code;
 
   const clear = () => {
+    inspect("");
     expand(false);
     scrub(0);
     track(false);
@@ -160,6 +191,15 @@ function App({ net: base, earth }: { net: Network; earth: Earth }) {
   function route() {
     clear();
     const [, pathMode, id, d] = location.pathname.split("/");
+    setPage(pathMode);
+    simulate(
+      pathMode === "map" &&
+        new URLSearchParams(location.search).get("mode") === "simulation",
+    );
+    if (
+      ["", "pricing", "passport", "admin", "nearby", "map"].includes(pathMode)
+    )
+      return;
     const mode = pathMode === "journey" ? "train" : pathMode;
     const train = byNumber.get(id);
     if ((mode === "train" || mode === "ride") && train) {
@@ -191,8 +231,18 @@ function App({ net: base, earth }: { net: Network; earth: Earth }) {
   }
   const open = (n: string, start?: number) =>
     navigate("/train/" + n + (start === undefined ? "" : "/" + date(start)));
+  const [inspected, inspect] = useState("");
+  const pin = simulation
+    ? playback.runs.find((r) => r.id === inspected)
+    : undefined;
+  const service = pin && byNumber.get(pin.n);
+  const pickRun = (r: { id: string; n: string; start: number }) => {
+    if (!simulation) return open(r.n, r.start);
+    inspect(r.id);
+    show("filters");
+  };
   const board = (s: string) => navigate("/station/" + s);
-  const close = () => navigate("/");
+  const close = () => navigate("/map");
   useEffect(() => {
     route();
     const id = setInterval(() => tick(Date.now()), 1000);
@@ -200,6 +250,7 @@ function App({ net: base, earth }: { net: Network; earth: Earth }) {
   }, []);
   useEffect(() => {
     function key(e: KeyboardEvent) {
+      if (["", "pricing", "passport", "admin", "nearby"].includes(page)) return;
       if (e.key === "Escape") focused ? focus(false) : close();
       if (e.key === "/" && e.target !== input.current) {
         e.preventDefault();
@@ -263,29 +314,72 @@ function App({ net: base, earth }: { net: Network; earth: Earth }) {
       </button>
     );
   }
+  const [boardMode, setBoardMode] = useState("all");
   function services() {
     return trains.flatMap((t) => {
       const list = t.stops.map((s) => t.path[s[0]]);
       const i = list.indexOf(station),
         j = list.indexOf(destination, i + 1);
       if (i < 0 || (destination && j < 0)) return [];
-      return [{ t }];
+      const arriving = i > 0,
+        departing = i < t.stops.length - 1;
+      if (
+        (boardMode === "arrive" && !arriving) ||
+        (boardMode === "depart" && !departing)
+      )
+        return [];
+      const [, arr, dep] = t.stops[i];
+      const label = [
+        arriving ? tr("Arr ", "आ ") + clock(arr) : "",
+        departing ? tr("Dep ", "प्र ") + clock(dep) : "",
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      return [
+        {
+          t,
+          label,
+          minute: (boardMode === "arrive" || !departing ? arr : dep) % 1440,
+        },
+      ];
     });
   }
-  const events = panel === "station" ? services() : [];
+  const events = useMemo(
+    () =>
+      panel === "station" ? services().sort((a, b) => a.minute - b.minute) : [],
+    [panel, station, destination, boardMode, trains, hi],
+  );
   const journeyPath = selection
     ? "/" +
       selection.t.n +
       (selection.start !== undefined ? "/" + date(selection.start) : "")
     : "";
   const pop = panel && panel !== "ride" && panel !== "filters";
+  if (["", "pricing", "passport", "admin", "nearby"].includes(page))
+    return (
+      <Dashboard
+        historyList={historyList}
+        key={page}
+        page={page}
+        net={net}
+        now={now}
+        go={navigate}
+        account={account}
+        hi={hi}
+        light={light}
+        saved={saved}
+        toggle={() => hindi(!hi)}
+        theme={() => theme(!light)}
+        paused={paused !== false}
+      />
+    );
   return (
     <main className={light ? "day" : ""}>
       <header>
         <button
           className="brand"
           onClick={() => {
-            close();
+            navigate("/");
             move(home);
           }}
         >
@@ -366,6 +460,9 @@ function App({ net: base, earth }: { net: Network; earth: Earth }) {
           )}
         </div>
         <nav>
+          <button aria-label="Plans" onClick={() => navigate("/pricing")}>
+            ₹
+          </button>
           <button aria-label="Change language" onClick={() => hindi(!hi)}>
             {hi ? "EN" : "हिं"}
           </button>
@@ -391,26 +488,46 @@ function App({ net: base, earth }: { net: Network; earth: Earth }) {
         </nav>
       </header>
       <div className="map">
-        <Atlas
-          {...{
-            view,
-            runs: visible,
-            earth,
-            net,
-            tracks,
-            light,
-            active,
-            selected: t,
-            segment: value?.segment,
-            showCities: cities,
-          }}
-          move={(v) => {
-            track(false);
-            move(v);
-          }}
-          pick={(r) => open(r.n, r.start)}
-          station={board}
-        />
+        {vector ? (
+          <Suspense fallback={<div className="notice glass">Loading map…</div>}>
+            <GeoAtlas
+              net={net}
+              runs={visible}
+              view={view}
+              light={light}
+              tracks={tracks}
+              showCities={cities}
+              selected={service ?? t}
+              pick={pickRun}
+              station={board}
+              onError={() => {
+                setVector(false);
+                setMapError(true);
+              }}
+            />
+          </Suspense>
+        ) : (
+          <Atlas
+            {...{
+              view,
+              runs: visible,
+              earth,
+              net,
+              tracks,
+              light,
+              active,
+              selected: service ?? t,
+              segment: value?.segment,
+              showCities: cities,
+            }}
+            move={(v) => {
+              track(false);
+              move(v);
+            }}
+            pick={pickRun}
+            station={board}
+          />
+        )}
         {!pop && (
           <aside
             className={
@@ -429,48 +546,133 @@ function App({ net: base, earth }: { net: Network; earth: Earth }) {
               <SlidersHorizontal />
             </button>
             <section>
+              <button
+                className="mapChoice"
+                onClick={() => {
+                  setMapError(false);
+                  setVector(!vector);
+                }}
+              >
+                <Layers />
+                {vector
+                  ? tr("Offline atlas", "ऑफलाइन नक्शा")
+                  : tr("Geographic map", "भौगोलिक नक्शा")}
+              </button>
+              {mapError && <p>Map tiles unavailable. Using offline atlas.</p>}
+              <div className="modePicker">
+                <button
+                  aria-pressed={!simulation}
+                  onClick={() => {
+                    inspect("");
+                    simulate(false);
+                    history.replaceState({}, "", "/map");
+                  }}
+                >
+                  {tr("Reports", "रिपोर्ट")}
+                </button>
+                <button
+                  aria-pressed={simulation}
+                  onClick={() => {
+                    scrub(0);
+                    simulate(true);
+                    history.replaceState({}, "", "/map?mode=simulation");
+                  }}
+                >
+                  {tr("Simulate", "सिमुलेशन")}
+                </button>
+              </div>
               <h1>
                 {visible.length.toLocaleString("en-IN")}{" "}
                 <span>
-                  {ago
-                    ? tr("recorded positions", "दर्ज स्थान")
-                    : tr("recent positions", "हालिया स्थान")}
+                  {simulation
+                    ? tr("simulated trains", "सिमुलेटेड ट्रेनें")
+                    : ago
+                      ? tr("recorded positions", "दर्ज स्थान")
+                      : tr("recent positions", "हालिया स्थान")}
                 </span>
               </h1>
-              <div className="history">
-                <small>
-                  {ago
-                    ? tr("REPLAY", "पुराने स्थान") +
-                      " · " +
-                      new Date(moment).toLocaleString("en-GB", {
-                        timeZone: "Asia/Kolkata",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                        day: "numeric",
-                        month: "short",
-                      }) +
-                      " IST"
-                    : tr("LIVE · LAST 24 HOURS", "लाइव · पिछले २४ घंटे")}
-                </small>
-                <input
-                  type="range"
-                  aria-label="History"
-                  min={-1440}
-                  max={0}
-                  value={-ago}
-                  onChange={(e) => scrub(-Number(e.target.value))}
-                />
-                {ago ? (
-                  <button className="link" onClick={() => scrub(0)}>
-                    {tr("Return to live", "लाइव पर लौटें")}
-                  </button>
-                ) : (
+              {simulation ? (
+                <>
+                  {pin && service && (
+                    <div className="simDetail">
+                      <button
+                        aria-label="Dismiss simulated train"
+                        onClick={() => inspect("")}
+                      >
+                        <X />
+                      </button>
+                      <b>
+                        {service.n} · {service.name}
+                      </b>
+                      <p>Simulation · {date(pin.start)} departure</p>
+                      <p>
+                        {pin.halt ? "At" : "From"}{" "}
+                        {name(service.path[service.stops[pin.next - 1][0]])} →{" "}
+                        {name(service.path[service.stops[pin.next][0]])} ·{" "}
+                        {clock(service.stops[pin.next][1])}
+                      </p>
+                      <progress max={1} value={pin.progress} />{" "}
+                      {Math.round(pin.progress * 100)}% · ~{pin.speed} km/h
+                      <button
+                        className="link"
+                        onClick={() =>
+                          navigate("/journey/" + pin.n + "/" + date(pin.start))
+                        }
+                      >
+                        Leave simulation · Journey details
+                      </button>
+                    </div>
+                  )}
+                  <Playback state={playback} hi={hi} />
+                  <label className="minimum">
+                    Min. speed · {minimum} km/h
+                    <input
+                      aria-label="Minimum speed"
+                      type="range"
+                      min={0}
+                      max={160}
+                      step={5}
+                      value={minimum}
+                      onChange={(e) => minSpeed(+e.target.value)}
+                    />
+                  </label>
+                </>
+              ) : (
+                <div className="history">
                   <small>
-                    {samples.length}{" "}
-                    {tr("reports on this device", "रिपोर्ट इस डिवाइस पर")}
+                    {ago
+                      ? tr("REPLAY", "पुराने स्थान") +
+                        " · " +
+                        new Date(moment).toLocaleString("en-GB", {
+                          timeZone: "Asia/Kolkata",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                          day: "numeric",
+                          month: "short",
+                        }) +
+                        " IST"
+                      : tr("LIVE · LAST 24 HOURS", "लाइव · पिछले २४ घंटे")}
                   </small>
-                )}
-              </div>
+                  <input
+                    type="range"
+                    aria-label="History"
+                    min={-1440}
+                    max={0}
+                    value={-ago}
+                    onChange={(e) => scrub(-Number(e.target.value))}
+                  />
+                  {ago ? (
+                    <button className="link" onClick={() => scrub(0)}>
+                      {tr("Return to live", "लाइव पर लौटें")}
+                    </button>
+                  ) : (
+                    <small>
+                      {samples.length}{" "}
+                      {tr("reports on this device", "रिपोर्ट इस डिवाइस पर")}
+                    </small>
+                  )}
+                </div>
+              )}
               <div className="flex justify-between">
                 <small>{tr("TRAIN TYPES", "ट्रेन श्रेणियाँ")}</small>
                 <button
@@ -482,26 +684,28 @@ function App({ net: base, earth }: { net: Network; earth: Earth }) {
                     : tr("Hide all", "सभी छिपाएँ")}
                 </button>
               </div>
-              {categories.map((k) => (
-                <div className="type" key={k}>
-                  <i style={{ background: colors[k] }} />
-                  {k}
-                  <b>
-                    {runs.filter((r) => byNumber.get(r.n)?.type === k).length}
-                  </b>
-                  <Switch
-                    aria-label={k}
-                    checked={!hidden.includes(k)}
-                    onCheckedChange={(checked) =>
-                      hide(
-                        checked
-                          ? hidden.filter((h) => h !== k)
-                          : [...hidden, k],
-                      )
-                    }
-                  />
-                </div>
-              ))}
+              {categories
+                .filter((k) => trains.some((t) => t.type === k))
+                .map((k) => (
+                  <div className="type" key={k}>
+                    <i style={{ background: colors[k] }} />
+                    {k}
+                    <b>
+                      {runs.filter((r) => byNumber.get(r.n)?.type === k).length}
+                    </b>
+                    <Switch
+                      aria-label={k}
+                      checked={!hidden.includes(k)}
+                      onCheckedChange={(checked) =>
+                        hide(
+                          checked
+                            ? hidden.filter((h) => h !== k)
+                            : [...hidden, k],
+                        )
+                      }
+                    />
+                  </div>
+                ))}
               <button className="hint" onClick={() => navigate("/about")}>
                 <Info />
                 {tr("How tracking works", "ट्रैकिंग की जानकारी")}
@@ -567,6 +771,19 @@ function App({ net: base, earth }: { net: Network; earth: Earth }) {
                   <button
                     aria-label="Save train"
                     onClick={() => {
+                      if (
+                        !saved.includes(t.n) &&
+                        saved.length >=
+                          (account.access?.plan.saved ??
+                            (account.user ? 10 : 3))
+                      ) {
+                        report(
+                          account.user
+                            ? "Free plan limit reached"
+                            : "Sign in to save up to ten trains",
+                        );
+                        return;
+                      }
                       const list = saved.includes(t.n)
                         ? saved.filter((n) => n !== t.n)
                         : [...saved, t.n];
@@ -601,6 +818,11 @@ function App({ net: base, earth }: { net: Network; earth: Earth }) {
                   </button>
                 </div>
                 <h2>{t.name}</h2>
+                {live.text.includes("Sign in") && (
+                  <button className="link" onClick={account.login}>
+                    Sign in
+                  </button>
+                )}
                 <div className="tripMeta">
                   <span>
                     {value?.date ??
@@ -706,6 +928,26 @@ function App({ net: base, earth }: { net: Network; earth: Earth }) {
                 </small>
               </div>
             )}
+            {panel === "saved" && (
+              <>
+                <p>
+                  {account.user?.displayName || tr("Guest", "अतिथि")} ·{" "}
+                  {saved.length} /{" "}
+                  {account.access?.plan.saved ?? (account.user ? 10 : 3)}{" "}
+                  {tr("saved", "सहेजे गए")}
+                </p>
+                {account.access && (
+                  <p>
+                    {paused
+                      ? tr("Live tracking paused", "लाइव ट्रैकिंग रुकी है")
+                      : account.access.remaining + " live journeys left today"}
+                  </p>
+                )}
+                <button className="link" onClick={() => navigate("/pricing")}>
+                  {tr("Compare plans", "योजनाएँ देखें")}
+                </button>
+              </>
+            )}
             {panel === "saved" && !config && (
               <p>
                 {tr(
@@ -796,7 +1038,29 @@ function App({ net: base, earth }: { net: Network; earth: Earth }) {
                     "मार्ग सूची · पुराने रिकॉर्ड सहित",
                   )}
                 </small>
-                {events.map((e) => row(e.t))}
+                <div className="modePicker">
+                  {[
+                    ["all", tr("All", "सभी")],
+                    ["arrive", tr("Arrivals", "आगमन")],
+                    ["depart", tr("Departures", "प्रस्थान")],
+                  ].map(([key, title]) => (
+                    <button
+                      key={key}
+                      aria-pressed={boardMode === key}
+                      onClick={() => setBoardMode(key)}
+                    >
+                      {title}
+                    </button>
+                  ))}
+                </div>
+                <small>
+                  {events.length} ·{" "}
+                  {tr(
+                    "Archived times in IST · days unverified",
+                    "पुरानी समय सारणी · दिन अपुष्ट",
+                  )}
+                </small>
+                {events.map((e) => row(e.t, undefined, e.label))}
                 {!events.length && (
                   <p>{tr("No matching routes.", "इस समय में कोई ट्रेन नहीं है।")}</p>
                 )}
@@ -817,13 +1081,15 @@ function App({ net: base, earth }: { net: Network; earth: Earth }) {
             {panel === "about" && (
               <>
                 <h2>{tr("India in motion", "गतिशील भारत")}</h2>
-                {categories.map((k) => (
-                  <div key={k} className="type">
-                    <i style={{ background: colors[k] }} />
-                    {k}
-                    <b>{base.trains.filter((t) => t.type === k).length}</b>
-                  </div>
-                ))}
+                {categories
+                  .filter((k) => trains.some((t) => t.type === k))
+                  .map((k) => (
+                    <div key={k} className="type">
+                      <i style={{ background: colors[k] }} />
+                      {k}
+                      <b>{base.trains.filter((t) => t.type === k).length}</b>
+                    </div>
+                  ))}
                 <p>
                   {base.trains.length} archived services ·{" "}
                   {Object.keys(stations).length} station points
@@ -891,25 +1157,35 @@ function App({ net: base, earth }: { net: Network; earth: Earth }) {
         <footer className="glass liveFooter">
           <div className="time">
             <b>
-              {replayClock(time - ago)} <span>IST</span>
+              {replayClock(simulation ? playback.time : time - ago)}{" "}
+              <span>IST</span>
             </b>
             <small>
-              {ago ? tr("REPLAY", "पुराने स्थान") : tr("INDIA TIME", "भारतीय समय")}
+              {simulation
+                ? tr("SIMULATION", "सिमुलेशन")
+                : ago
+                  ? tr("REPLAY", "पुराने स्थान")
+                  : tr("INDIA TIME", "भारतीय समय")}
             </small>
           </div>
           <span>
-            {ago
-              ? tr("Recorded reports only", "केवल दर्ज रिपोर्ट")
-              : t
-                ? live.text
-                : paused
-                  ? tr(
-                      "RailRadar paused · local directory",
-                      "रेलरडार रुका है · स्थानीय सूची",
-                    )
-                  : live.configured === false
-                    ? "Live provider not connected · directory only"
-                    : "Select a train to check its current run"}
+            {simulation
+              ? tr(
+                  "Simulated · historical daily timetable",
+                  "सिमुलेशन · पुरानी समय सारणी",
+                )
+              : ago
+                ? tr("Recorded reports only", "केवल दर्ज रिपोर्ट")
+                : t
+                  ? live.text
+                  : paused
+                    ? tr(
+                        "RailRadar paused · local directory",
+                        "रेलरडार रुका है · स्थानीय सूची",
+                      )
+                    : live.configured === false
+                      ? "Live provider not connected · directory only"
+                      : "Select a train to check its current run"}
           </span>
           <button
             aria-label="Search services"

@@ -30,7 +30,9 @@ try {
         : { available: false, reason: "no-report" },
     }),
   );
-  await page.goto("http://127.0.0.1:5173/train/12951");
+  await page.goto(
+    (process.env.BASE_URL || "http://127.0.0.1:5173") + "/train/12951",
+  );
   await page.locator(".coachList summary").click();
   assert.equal(await page.locator(".coachList div").count(), 11);
   await page.getByText("3D ride", { exact: true }).click();

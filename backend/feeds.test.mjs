@@ -43,7 +43,7 @@ test("station requests share cache and quota with disruption and live requests",
   );
   const board = () => api("/api/stations/NDLS/board").then((r) => r.json());
   const [r] = await Promise.all([board(), board()]);
-  assert.equal(r.trains.length, 1);
+  assert.equal(r.trains.length, 2);
   assert.equal(r.trains[0].delay, 7);
   assert.equal((await board()).available, true);
   for (const path of ["/api/disruptions", "/api/trains/12625/live"])

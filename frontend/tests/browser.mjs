@@ -10,13 +10,14 @@ try {
     if (m.type() === "error") console.log(m.text());
   });
   p.setDefaultTimeout(8000);
-  await p.goto("http://127.0.0.1:5173/");
+  await p.goto((process.env.BASE_URL || "http://127.0.0.1:5173") + "/map");
   await p.waitForSelector("canvas");
   await p.waitForTimeout(1400);
   await p.screenshot({ path: "/private/tmp/rail.png" });
   await p.locator(".search input").fill("12951");
   await p.keyboard.press("Enter");
-  await p.getByText("Check running status").click();
+  if (await p.getByText("Check running status").isEnabled())
+    await p.getByText("Check running status").click();
   await p.waitForTimeout(350);
   console.log((await p.locator("aside").innerText()).slice(0, 340));
   await p.getByText("3D ride").click();

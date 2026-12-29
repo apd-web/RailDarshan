@@ -10,3 +10,5 @@ backend/*.test.mjs
 **/*.log
 **/*.pem
 **/*adminsdk*.json
+!backend/migrations/
+!backend/migrations/*.sql
