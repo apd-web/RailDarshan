@@ -639,3 +639,5 @@ progress {
 .atmos button:disabled{opacity:.5;cursor:default}
 .atmos [aria-pressed=true]{color:#62e6c7}
 .geoBtns{flex-wrap:wrap}
+.missingFormation select{display:block;margin-top:5px;padding:4px 7px;max-width:100%;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--accent)}
+@media(max-width:520px){.ridebar{gap:8px;padding:10px}.missingFormation select{width:156px}.geoHUD{top:170px}.cameras{gap:2px}.cameras button{padding:6px}}

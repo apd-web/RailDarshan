@@ -1,3 +1,4 @@
+import { journey } from "./journey.mjs";
 import { resource, normalize } from "./feeds.mjs";
 import { readFormation } from "./formation.mjs";
 // Only interpolate along adjacent stations bracketing a fresh reported distance.
@@ -176,6 +177,7 @@ export function createApi(env = {}, request = fetch, now = Date.now, budget) {
         const value = {
           ...(radar
             ? {
+                ...journey(data),
                 nextStation: data.nextHalt?.stationCode,
                 exceptions: Array.isArray(data.exceptions)
                   ? data.exceptions
@@ -186,11 +188,8 @@ export function createApi(env = {}, request = fetch, now = Date.now, budget) {
             : {}),
           formation: readFormation(radar ? data : body),
           ...(segment ? { segment } : {}),
-          ...(coordinates
-            ? { coordinates: [p.lng, p.lat] }
-            : station
-              ? { atStation: station }
-              : {}),
+          ...(coordinates ? { coordinates: [p.lng, p.lat] } : {}),
+          ...(station ? { atStation: station } : {}),
           ...(Number.isFinite(p?.bearingDegrees)
             ? { bearing: p.bearingDegrees }
             : {}),

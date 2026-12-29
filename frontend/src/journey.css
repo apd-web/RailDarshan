@@ -1,0 +1,310 @@
+.trainPanel {
+  width: min(400px, 46vw);
+  padding-inline: 18px;
+  max-height: calc(100% - 112px);
+}
+.trainPanel .heading {
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+  z-index: 3;
+}
+.tripBody {
+  display: flex;
+  flex-direction: column;
+}
+.tripBody > h2 {
+  margin: 0;
+}
+.tripMeta {
+  margin: 6px 0 14px;
+  font-size: 12px;
+  color: var(--dim);
+}
+.journey {
+  display: contents;
+}
+.ticket {
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line));
+  border-radius: 18px;
+  padding: 16px;
+  background:
+    radial-gradient(ellipse at right top, #1ca79825, transparent 70%),
+    color-mix(in srgb, var(--surface), var(--line) 22%);
+  font-variant-numeric: tabular-nums;
+}
+.ticketTop,
+.places,
+.endpoints,
+.eta,
+.ticketTop button,
+.journeyProgress {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ticketTop span,
+.ticket small {
+  font-size: 10px;
+  letter-spacing: 0.07em;
+  color: var(--dim);
+}
+.ticketTop button,
+.eta,
+.journeyProgress span {
+  font-size: 12px;
+  color: var(--accent);
+  font-weight: 700;
+}
+.ticketTop svg,
+.eta svg {
+  width: 15px;
+  height: 15px;
+}
+.endpoints {
+  font-size: 26px;
+  letter-spacing: 0.02em;
+  margin-top: 16px;
+}
+.track {
+  flex: 1;
+  border-top: 1px dashed var(--accent);
+  position: relative;
+  margin: 0 8px;
+}
+.track svg {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: var(--surface);
+  color: var(--accent);
+  padding: 6px;
+  width: 31px;
+  height: 31px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+}
+.places {
+  font-size: 12px;
+  color: var(--dim);
+  align-items: flex-start;
+}
+.places span {
+  max-width: 46%;
+}
+.places span:last-child,
+.stopTimes {
+  text-align: right;
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  border-top: 1px dashed var(--line);
+  padding-top: 12px;
+  margin-top: 14px;
+}
+.metrics span {
+  font-size: 11px;
+  color: var(--dim);
+}
+.metrics b,
+.runCards b {
+  font-size: 14px;
+  color: var(--ink);
+  display: block;
+}
+.journey .late {
+  color: #ffa45c;
+}
+.day .journey .late {
+  color: #a74400;
+}
+.runCards {
+  display: grid;
+  grid-template-columns: 1fr 20px 1fr;
+  gap: 8px;
+  margin: 14px 0;
+  font-size: 12px;
+}
+.runCards svg {
+  align-self: center;
+  color: var(--dim);
+  width: 18px;
+}
+.runCards > div:last-child b,
+.ticket > strong {
+  color: var(--accent);
+}
+.journeyProgress,
+.eta {
+  margin-top: 12px;
+}
+.journeyProgress div {
+  height: 5px;
+  background: var(--line);
+  flex: 1;
+  border-radius: 9px;
+  overflow: hidden;
+}
+.journeyProgress i {
+  height: 100%;
+  display: block;
+  background: var(--accent);
+}
+.eta {
+  justify-content: start;
+}
+.timeline {
+  order: 10;
+  padding-top: 16px;
+}
+.timeline .ticketTop {
+  margin: 8px 0 14px;
+  font-size: 15px;
+}
+.timeline .checkpoint {
+  border: 0;
+  position: relative;
+  display: grid;
+  grid-template-columns: 27px 1fr auto;
+  gap: 10px;
+  padding: 14px 0;
+}
+.timeline .checkpoint:hover {
+  background: #789ab413;
+}
+.checkpoint:not(:last-child)::before {
+  position: absolute;
+  top: 50%;
+  left: 13px;
+  height: 100%;
+  width: 2px;
+  background: var(--line);
+  content: "";
+}
+.checkpoint.passed::before {
+  background: var(--accent);
+}
+.checkpoint i {
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  width: 27px;
+  height: 27px;
+  background: var(--surface);
+  font: 600 11px monospace;
+  color: var(--dim);
+}
+.checkpoint svg {
+  width: 15px;
+}
+.checkpoint.passed i,
+.checkpoint.upcoming i {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.checkpoint.here i {
+  background: var(--accent);
+  color: var(--surface);
+  box-shadow: 0 0 0 5px #52e9c42b;
+}
+.checkpoint span {
+  white-space: normal;
+  margin: 0;
+  display: grid;
+  gap: 3px;
+  font-variant-numeric: tabular-nums;
+}
+.checkpoint em,
+.checkpoint strong {
+  font-style: normal;
+  color: var(--dim);
+  font-size: 11px;
+}
+.checkpoint strong {
+  color: var(--accent);
+}
+.details.wideJourney {
+  inset: 12px 4%;
+  width: auto;
+  max-height: none;
+  z-index: 5;
+  padding: 0 clamp(16px, 4vw, 64px) 32px;
+  background: var(--surface);
+}
+@media (min-width: 830px) {
+  .wideJourney .tripBody {
+    display: grid;
+    grid-template-columns: minmax(300px, 2fr) minmax(330px, 3fr);
+    column-gap: 6vw;
+    align-items: start;
+    grid-template-rows: repeat(14, max-content);
+  }
+  .wideJourney .tripBody > *:not(.journey),
+  .wideJourney .ticket {
+    grid-column: 1;
+  }
+  .wideJourney .timeline {
+    grid-column: 2;
+    grid-row: 1/16;
+    max-height: calc(100dvh - 200px);
+    overflow: auto;
+    padding: 10px 12px;
+    scrollbar-width: thin;
+  }
+  .wideJourney .timeline .ticketTop {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--surface);
+    padding-block: 12px;
+  }
+  .wideJourney .tripBody h2 {
+    font-size: 26px;
+  }
+}
+@media (max-width: 690px) {
+  .details.trainPanel:not(.wideJourney) {
+    width: calc(100% - 24px);
+    max-height: 56%;
+    padding-inline: 14px;
+  }
+  .details.wideJourney {
+    inset: 6px;
+  }
+  .ticket {
+    padding: 12px;
+  }
+  .wideJourney .timeline {
+    order: 0;
+  }
+}
+.timeline .checkpoint span {
+  margin-left: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.timeline .checkpoint .stopTimes {
+  white-space: nowrap;
+}
+.timeline .checkpoint.upcoming,
+.timeline .checkpoint.here {
+  background: linear-gradient(90deg, transparent, #39c9be15, transparent);
+}
+.timeline .checkpoint.upcoming b,
+.timeline .checkpoint.here b {
+  color: var(--accent);
+}
+.timeline .checkpoint.upcoming i {
+  box-shadow: 0 0 0 4px #39c9be19;
+}
+@media (min-width: 691px) {
+  .details.trainPanel:not(.wideJourney) {
+    width: min(400px, 46vw);
+  }
+}

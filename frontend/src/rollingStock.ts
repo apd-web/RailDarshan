@@ -1,4 +1,5 @@
-import {drivingCab} from "./trainset"
+import { glazing } from "./glazing";
+import { drivingCab } from "./trainset";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -69,7 +70,7 @@ export function rollingStock(type: Category, night: boolean, layout: Car[]) {
     silver = "#b1b4b7",
     ivory = "#f6f2df";
   const livery = {
-    "Vande Bharat":"#e7eef6",
+    "Vande Bharat": "#e7eef6",
     Rajdhani: "#bc2829",
     Express: "#21558b",
     Superfast: "#ac2523",
@@ -82,6 +83,8 @@ export function rollingStock(type: Category, night: boolean, layout: Car[]) {
     const service = ["VP", "SLR", "SLRD", "EOG", "PC"].includes(kind);
     const seated = ["CC", "EC", "2S", "EV"].includes(kind);
     const car = new T.Group();
+    const panes =
+      !loco && !service ? glazing(kind, night, seated, barred) : undefined;
     const batches = new Map<T.Material, T.BufferGeometry[]>();
     function part(
       geometry: T.BufferGeometry,
@@ -319,6 +322,57 @@ export function rollingStock(type: Category, night: boolean, layout: Car[]) {
           );
         }
         const door = side * (half - (loco ? 2.35 : 1.22));
+        // Recessed latch plate, external hinges, threshold and reflector tape.
+        for (const y of [1.78, 2.45, 3.37]) {
+          box(
+            "#464d51",
+            sign * 1.653,
+            y,
+            door + 0.415,
+            0.043,
+            0.13,
+            0.068,
+            0.01,
+            metal,
+          );
+          rod(
+            silver,
+            [sign * 1.68, y - 0.063, door + 0.415],
+            [sign * 1.68, y + 0.063, door + 0.415],
+            0.019,
+          );
+        }
+        box(
+          "#41484a",
+          sign * 1.648,
+          2.34,
+          door - 0.215,
+          0.037,
+          0.235,
+          0.105,
+          0.01,
+        );
+        rod(
+          silver,
+          [sign * 1.681, 2.38, door - 0.25],
+          [sign * 1.681, 2.38, door - 0.056],
+          0.021,
+        );
+        box("#e6b144", sign * 1.641, 1.468, door, 0.034, 0.036, 0.87);
+        if (!loco) {
+          box("#3c4546", sign * 1.6, 3.715, door, 0.054, 0.097, 0.312, 0.015);
+          box(
+            "#fff1cb",
+            sign * 1.635,
+            3.716,
+            door,
+            0.02,
+            0.051,
+            0.26,
+            0,
+            night ? lit : metal,
+          );
+        }
         box(rubber, x, 2.52, door, 0.03, 2.18, 0.9);
         box(loco ? ivory : "#b8c1c6", x * 1.014, 2.53, door, 0.035, 2.11, 0.84);
         if (loco) box("#c63c18", x * 1.026, 2.21, door, 0.009, 0.32, 0.837);
@@ -381,10 +435,10 @@ export function rollingStock(type: Category, night: boolean, layout: Car[]) {
         }
       }
       if (!loco) {
- if(type==="Vande Bharat"){
- box("#174c96",sign*1.594,2.84,0,.024,1.35,19.36)
- box("#174c96",sign*1.594,1.61,0,.024,.34,22.42)
- }
+        if (type === "Vande Bharat") {
+          box("#174c96", sign * 1.594, 2.84, 0, 0.024, 1.35, 19.36);
+          box("#174c96", sign * 1.594, 1.61, 0, 0.024, 0.34, 22.42);
+        }
         box(rubber, 0, 2.55, sign * (half + 0.14), 1.65, 2.64, 0.37, 0.08);
         if (!barred && !service)
           box("#747b80", 0, 4.22, sign * 7.6, 1.95, 0.34, 3.4, 0.12);
@@ -419,7 +473,7 @@ export function rollingStock(type: Category, night: boolean, layout: Car[]) {
           Math.min(4.6, label.length * 0.2),
           0.17,
           (sign * Math.PI) / 2,
-          type==="Vande Bharat"?"#164185":"#fff1cc",
+          type === "Vande Bharat" ? "#164185" : "#fff1cc",
         );
         if (service) {
           // Equipment bays, slatted cargo shutters and pantry vents.
@@ -469,6 +523,39 @@ export function rollingStock(type: Category, night: boolean, layout: Car[]) {
             0.015,
             night && j % 3 !== 0 && kind !== "EOG" ? lit : glass,
           );
+          if (panes) {
+            const pane = new T.PlaneGeometry(width - 0.025, height - 0.025);
+            const uv = pane.attributes.uv;
+            for (let i = 0; i < uv.count; i++)
+              uv.setX(
+                i,
+                (((j + (sign > 0 ? 2 : 0)) % 8) + 0.01 + uv.getX(i) * 0.98) / 8,
+              );
+            pane.rotateY((sign * Math.PI) / 2);
+            part(pane, "#ffffff", sign * 1.67, 2.84, z, panes);
+            box(
+              "#b9b9b3",
+              sign * 1.662,
+              2.84 - height * 0.5 - 0.042,
+              z,
+              0.028,
+              0.026,
+              width + 0.05,
+            );
+            if (j === Math.floor(windows / 2)) {
+              box("#b5382b", sign * 1.619, 2.154, z, 0.035, 0.119, 0.76);
+              lettering(
+                "EMERGENCY",
+                sign * 1.646,
+                2.154,
+                z,
+                0.7,
+                0.091,
+                (sign * Math.PI) / 2,
+                "#fff5dd",
+              );
+            }
+          }
           if (barred) {
             for (let k = -2; k <= 2; k++)
               rod(
@@ -525,7 +612,88 @@ export function rollingStock(type: Category, night: boolean, layout: Car[]) {
         box(rubber, x, 3.09, end * 8.53, 0.06, 0.95, 1.17);
         box("#fff", x * 1.023, 3.09, end * 8.53, 0.03, 0.81, 1.03, 0, glass);
       }
+      // High-voltage warnings, vent surrounds, equipment doors and sill fasteners.
+      for (const end of [-1, 1]) {
+        const z = end * 5.83;
+        box("#e1ad37", sign * 1.599, 3.02, z, 0.018, 0.37, 0.29);
+        lettering(
+          "⚡",
+          sign * 1.617,
+          3.02,
+          z,
+          0.25,
+          0.31,
+          (sign * Math.PI) / 2,
+        );
+        for (const k of [-1, 1]) {
+          box("#7a7872", sign * 1.599, 2.874, z + k * 0.48, 0.016, 0.85, 0.016);
+          box("#615d52", sign * 1.62, 2.63, z + k * 0.48, 0.045, 0.12, 0.06);
+        }
+        for (let i = 0; i < 6; i++) {
+          const dz = end * (0.62 + i * 1.043);
+          box("#625e55", sign * 1.596, 1.506, dz, 0.024, 0.018, 0.94);
+          for (const sx of [-0.39, 0.39])
+            rod(
+              silver,
+              [sign * 1.604, 1.54, dz + sx],
+              [sign * 1.626, 1.54, dz + sx],
+              0.018,
+            );
+        }
+      }
+      for (let j = -2; j <= 2; j++) {
+        for (const y of [3.292, 3.755])
+          box("#959187", sign * 1.63, y, j * 2.1, 0.039, 0.035, 1.98);
+        for (const dz of [-0.968, 0.968])
+          box("#706e66", sign * 1.63, 3.52, j * 2.1 + dz, 0.037, 0.465, 0.034);
+      }
       const face = sign * half;
+      for (const side of [-1, 1]) {
+        const z = face + sign * 0.035;
+        for (const y of [1.516, 2.017])
+          box("#86847e", side * 0.637, y, z, 0.611, 0.015, 0.013);
+        for (const q of [0.332, 0.943]) {
+          box("#878681", side * q, 1.767, z, 0.015, 0.51, 0.015);
+          for (const y of [1.54, 1.99])
+            rod(
+              "#564f47",
+              [side * q, y, z],
+              [side * q, y, z + sign * 0.025],
+              0.016,
+            );
+        }
+        box(
+          "#686764",
+          side * 0.63,
+          1.916,
+          z + sign * 0.019,
+          0.175,
+          0.032,
+          0.027,
+        );
+        box("#ce9822", side * 1.194, 1.592, z, 0.35, 0.07, 0.032);
+        for (let j = 0; j < 4; j++)
+          box(
+            "#302d28",
+            side * (1.07 + 0.083 * j),
+            1.592,
+            z + sign * 0.024,
+            0.028,
+            0.073,
+            0.016,
+          );
+        for (let j = 0; j < 11; j++) {
+          const bx = 0.94 + 0.192 * Math.cos((j * Math.PI * 2) / 11),
+            by = 1.18 + 0.192 * Math.sin((j * Math.PI * 2) / 11);
+          rod(
+            "#8a8277",
+            [side * bx, by, face + sign * 0.517],
+            [side * bx, by, face + sign * 0.533],
+            0.013,
+          );
+        }
+      }
+
       box("#4b4644", 0, 1.17, face, 3.14, 0.48, 0.22);
       // Drawgear with a knuckle, keeper and twin looped air lines.
       box("#4d4135", 0, 1.04, face + sign * 0.22, 0.45, 0.33, 0.44, 0.065);
@@ -817,6 +985,32 @@ export function rollingStock(type: Category, night: boolean, layout: Car[]) {
           metal,
         );
       }
+      // Ribbed porcelain insulators and copper bus connection to the pantograph.
+      for (const end of [-1, 1]) {
+        for (const side of [-1, 1]) {
+          for (const z of [5.22, 6.77]) {
+            rod(
+              "#533528",
+              [side * 0.805, 4.12, end * z],
+              [side * 0.805, 4.49, end * z],
+              0.055,
+            );
+            for (let j = 0; j < 6; j++)
+              rod(
+                "#985c39",
+                [side * 0.805, 4.17 + 0.053 * j, end * z],
+                [side * 0.805, 4.194 + 0.053 * j, end * z],
+                0.105,
+              );
+          }
+          rod(
+            "#ae7957",
+            [side * 0.805, 4.49, end * 5.22],
+            [side * 0.805, 4.49, end * 6.77],
+            0.023,
+          );
+        }
+      }
       box(steel, 0, 4.24, 0, 2.32, 0.28, 6.9, 0.09);
       for (let j = -15; j <= 15; j++)
         box("#787d81", 0, 4.4, j * 0.2, 2, 0.044, 0.08);
@@ -847,17 +1041,17 @@ export function rollingStock(type: Category, night: boolean, layout: Car[]) {
   }
   // Share heavy geometry between vehicles of the same class, keeping each ID plate unique.
   const prototypes = new Map<string, T.Group>();
-  return layout.map((vehicle,index) => {
+  return layout.map((vehicle, index) => {
     const key = vehicle.kind;
     if (!prototypes.has(key)) prototypes.set(key, build(vehicle));
     const car = prototypes.get(key)!.clone();
     car.name = vehicle.code;
     car.userData.className = vehicle.label;
     if (vehicle.engine) return car;
- if(type==="Vande Bharat"){
- if(index===0)car.add(drivingCab(false))
- if(index===layout.length-1)car.add(drivingCab(true))
- }
+    if (type === "Vande Bharat") {
+      if (index === 0) car.add(drivingCab(false));
+      if (index === layout.length - 1) car.add(drivingCab(true));
+    }
     const canvas = document.createElement("canvas");
     canvas.width = 256;
     canvas.height = 128;

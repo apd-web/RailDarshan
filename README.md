@@ -47,3 +47,9 @@ Generated files are included. To refresh upstream snapshots run npm --prefix bac
 Run npm --prefix backend test and npm --prefix frontend test. Run npm --prefix frontend run build to prepare the static frontend with offline assets. The production Node server handles SPA routes and /api. Put HTTPS in front of it. The external 3D map and live requests require connectivity.
 
 With both dev servers running and Chrome installed, run node tests/formation.mjs, node tests/live.mjs, node tests/geo.mjs, node tests/visual.mjs and node tests/browser.mjs from frontend. Provider fixtures and mock GPS exist only in tests. For offline checks serve the production build with npm run preview -- --host 127.0.0.1 and run node tests/offline.mjs in another terminal.
+
+## Journey details and model inspection
+
+Open /journey/12951 or select Full journey in train details. The live log shows reported crossings, observed arrival or departure times, the next halt and the remaining journey. When a fresh report has no forecast, an estimate adds the current delay to the run's scheduled timestamp. The calculation is suppressed for reported exceptions and expired times. An archived timetable alone never generates live events. The All crossings toggle includes passing stations.
+
+In 3D ride, select Detail to examine an individual vehicle. If formation data is unavailable, use Model preview to view a single illustrative vehicle. The gallery is independent of the train's actual coach order. The geography view does not use gallery selections.

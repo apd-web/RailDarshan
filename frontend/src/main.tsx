@@ -1,3 +1,4 @@
+import { Journey } from "./Journey";
 import React, {
   useEffect,
   useMemo,
@@ -41,7 +42,6 @@ import { Atlas, home, type Earth } from "./Atlas";
 import {
   prepare,
   colors,
-  clock,
   replayClock,
   date,
   ist,
@@ -73,6 +73,7 @@ function App({ net: base, earth }: { net: Network; earth: Earth }) {
   const [now, tick] = useState(Date.now);
   const time = now / 60000 + 330;
   const [view, move] = useState(home);
+  const [expanded, expand] = useState(false);
   const [panel, show] = useState(""),
     [query, search] = useState(""),
     [focused, focus] = useState(false);
@@ -141,6 +142,7 @@ function App({ net: base, earth }: { net: Network; earth: Earth }) {
   const name = (code: string) => stations[code]?.[2] || code;
 
   const clear = () => {
+    expand(false);
     scrub(0);
     track(false);
     setLookup("");
@@ -157,7 +159,8 @@ function App({ net: base, earth }: { net: Network; earth: Earth }) {
   }
   function route() {
     clear();
-    const [, mode, id, d] = location.pathname.split("/");
+    const [, pathMode, id, d] = location.pathname.split("/");
+    const mode = pathMode === "journey" ? "train" : pathMode;
     const train = byNumber.get(id);
     if ((mode === "train" || mode === "ride") && train) {
       const start = d ? Date.parse(d) / 86400000 : undefined;
@@ -166,6 +169,7 @@ function App({ net: base, earth }: { net: Network; earth: Earth }) {
         (start === undefined || !Number.isInteger(start) || date(start) !== d)
       )
         return show("missing");
+      expand(pathMode === "journey");
       select({ t: train, start });
       show(mode);
       track(true);
@@ -507,14 +511,22 @@ function App({ net: base, earth }: { net: Network; earth: Earth }) {
           </aside>
         )}
         {pop && (
-          <aside className="glass details">
+          <aside
+            className={
+              "glass details " +
+              (panel === "train" ? "trainPanel " : "") +
+              (expanded ? "wideJourney" : "")
+            }
+          >
             <div className="heading">
               <span>
                 {(
                   {
                     changes: tr("Service changes", "सेवा में बदलाव"),
                     lookup: tr("Train lookup", "ट्रेन खोजें"),
-                    train: tr("Train details", "ट्रेन विवरण"),
+                    train: expanded
+                      ? tr("Journey overview", "यात्रा विवरण")
+                      : tr("Train details", "ट्रेन विवरण"),
                     saved: tr("Saved trains", "सहेजी हुई ट्रेनें"),
                     about: tr("About RailDarshan", "रेलदर्शन के बारे में"),
                     layers: tr("Map layers", "नक्शे की परतें"),
@@ -547,7 +559,7 @@ function App({ net: base, earth }: { net: Network; earth: Earth }) {
               </p>
             )}
             {panel === "train" && selection && t && (
-              <>
+              <div className="tripBody">
                 <div className="actions">
                   <b style={{ color: colors[t.type] }}>
                     {t.n} · {t.type}
@@ -573,7 +585,10 @@ function App({ net: base, earth }: { net: Network; earth: Earth }) {
                   <button
                     aria-label="Share train"
                     onClick={async () => {
-                      const link = location.origin + "/train" + journeyPath;
+                      const link =
+                        location.origin +
+                        (expanded ? "/journey" : "/train") +
+                        journeyPath;
                       try {
                         await navigator.clipboard.writeText(link);
                         copy(true);
@@ -586,32 +601,38 @@ function App({ net: base, earth }: { net: Network; earth: Earth }) {
                   </button>
                 </div>
                 <h2>{t.name}</h2>
-                <small>
-                  {paused
-                    ? tr("ARCHIVE", "संग्रह")
-                    : tr("LIVE STATUS", "लाइव स्थिति")}{" "}
-                  ·{" "}
-                  {value?.date ??
-                    (selection.start !== undefined
-                      ? date(selection.start)
-                      : paused
-                        ? tr("DIRECTORY", "सूची")
-                        : tr("CURRENT RUN", "वर्तमान यात्रा"))}
-                </small>
-                <p>{live.text}</p>
+                <div className="tripMeta">
+                  <span>
+                    {value?.date ??
+                      (selection.start !== undefined
+                        ? date(selection.start)
+                        : "")}
+                  </span>{" "}
+                  {live.text}
+                </div>
                 {value?.exceptions?.map((e) => (
                   <p key={e}>{e}</p>
                 ))}
-                {value?.nextStation && (
-                  <p>
-                    {tr("Next halt", "अगला स्टेशन")} · {name(value.nextStation)}
-                  </p>
-                )}
-                <small>
-                  {geo?.data
-                    ? tr("RailRadar route", "रेलरडार मार्ग")
-                    : tr("Station connections", "स्टेशन मार्ग")}
-                </small>
+                <Journey
+                  key={t.n}
+                  train={t}
+                  report={value}
+                  schedule={schedule?.data}
+                  now={now}
+                  hi={hi}
+                  name={name}
+                  board={board}
+                  expanded={expanded}
+                  onExpand={() => {
+                    history.pushState(
+                      {},
+                      "",
+                      (expanded ? "/train" : "/journey") + journeyPath,
+                    );
+                    expand(!expanded);
+                    document.querySelector(".details")?.scrollTo(0, 0);
+                  }}
+                />
                 {value?.formation?.length ? (
                   <details className="coachList">
                     <summary>
@@ -653,30 +674,6 @@ function App({ net: base, earth }: { net: Network; earth: Earth }) {
                     {tr("Find current run", "वर्तमान यात्रा खोजें")}
                   </button>
                 )}
-                {value && (
-                  <>
-                    <p>
-                      {value.atStation
-                        ? "Reported at " + name(value.atStation)
-                        : value.segment
-                          ? "Reported between " +
-                            name(value.segment.from) +
-                            " and " +
-                            name(value.segment.to)
-                          : value.coordinates
-                            ? "Reported position"
-                            : "No reported location"}
-                    </p>
-                    <div className="stats">
-                      {value.speedKmh != null && (
-                        <b>{Math.round(value.speedKmh)} km/h</b>
-                      )}
-                      {value.delayMin != null && (
-                        <b>{value.delayMin} min delay</b>
-                      )}
-                    </div>
-                  </>
-                )}
                 <div className="actions">
                   {(active || value?.segment) && (
                     <Button variant="outline" onClick={() => track(!follow)}>
@@ -702,56 +699,12 @@ function App({ net: base, earth }: { net: Network; earth: Earth }) {
                   {tr("Download route postcard", "मार्ग पोस्टकार्ड डाउनलोड करें")}
                 </button>
                 <p>{status}</p>
-                {schedule?.data ? (
-                  <>
-                    <small>
-                      RailRadar · {schedule.data.days.join(" · ").toUpperCase()}{" "}
-                      · IST
-                    </small>
-                    {schedule.data.stops.map((r, i) => (
-                      <button
-                        className={
-                          "stop " + (value?.atStation === r.code ? "next" : "")
-                        }
-                        key={i}
-                        onClick={() => board(r.code)}
-                      >
-                        <MapPin />
-                        {r.name} · {r.code}
-                        <span>
-                          {r.arrival || r.departure}
-                          {r.arrival && r.departure ? " / " + r.departure : ""}
-                          {r.day > 1 ? " +" + (r.day - 1) : ""}
-                        </span>
-                      </button>
-                    ))}
-                  </>
-                ) : base.trains.includes(t) ||
-                  base.trains.includes(selection.t) ? (
-                  <>
-                    <small>ARCHIVED TIMETABLE · {t.stops.length} STOPS</small>
-                    {t.stops.map(([i, a, d], j) => (
-                      <button
-                        className={
-                          "stop " +
-                          (value?.atStation === t.path[i] ? "next" : "")
-                        }
-                        key={i}
-                        onClick={() => board(t.path[i])}
-                      >
-                        <MapPin />
-                        {name(t.path[i])}
-                        <span>
-                          {clock(j ? a : d)}
-                          {a >= 1440 ? " +" + Math.floor(a / 1440) : ""}
-                        </span>
-                      </button>
-                    ))}
-                  </>
-                ) : (
-                  <p>{schedule?.error || "…"}</p>
-                )}
-              </>
+                <small>
+                  {geo?.data
+                    ? tr("RailRadar route", "रेलरडार मार्ग")
+                    : tr("Station connections", "स्टेशन मार्ग")}
+                </small>
+              </div>
             )}
             {panel === "saved" && !config && (
               <p>

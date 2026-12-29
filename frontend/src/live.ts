@@ -9,7 +9,26 @@ export type Position = {
   y: number;
   heading?: number;
 };
-type Report = {
+export type Checkpoint = {
+  code: string;
+  name: string;
+  halt: boolean;
+  sequence?: number;
+  status?: string;
+  scheduledArrival?: string;
+  scheduledDeparture?: string;
+  actualArrival?: string;
+  actualDeparture?: string;
+  expectedArrival?: string;
+  distance?: number;
+  platform?: string;
+};
+export type Report = {
+  checkpoints?: Checkpoint[];
+  nextSequence?: number;
+  currentSequence?: number;
+  lastStation?: string;
+  distanceKm?: number;
   nextStation?: string;
   exceptions?: string[];
   formation?: import("./formation").Vehicle[];
